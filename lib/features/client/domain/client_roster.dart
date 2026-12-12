@@ -2,11 +2,7 @@ import 'package:dale_u/features/client/domain/entities/client.dart';
 import 'package:dale_u/features/voice/domain/client_name_matcher.dart';
 
 /// Filtro rápido de la lista del vendedor.
-enum ClientRosterFilter {
-  all,
-  withDebt,
-  settled,
-}
+enum ClientRosterFilter { all, withDebt, settled }
 
 /// Filtra y ordena clientes en el teléfono. Sin red.
 final class ClientRoster {

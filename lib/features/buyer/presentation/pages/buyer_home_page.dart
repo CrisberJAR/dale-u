@@ -1,3 +1,6 @@
+import 'package:dale_u/core/config/legal_links.dart';
+import 'package:dale_u/features/buyer/data/install_invite.dart';
+import 'package:dale_u/features/auth/presentation/widgets/delete_account_dialog.dart';
 import 'package:dale_u/core/format/money.dart';
 import 'package:dale_u/core/theme/look_switch.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
@@ -6,7 +9,11 @@ import 'package:dale_u/features/buyer/presentation/viewmodels/buyer_view_model.d
 import 'package:dale_u/features/ledger/domain/entities/movement.dart';
 import 'package:dale_u/features/ledger/presentation/widgets/movements_show_more.dart';
 import 'package:dale_u/features/notice/presentation/widgets/buyer_notice_banner.dart';
+import 'package:dale_u/app/dale_u_app.dart';
 import 'package:dale_u/features/presence/presentation/pages/buyer_map_page.dart';
+import 'package:dale_u/features/proximity/data/push_registrar.dart';
+import 'package:dale_u/features/statement/domain/statement.dart';
+import 'package:dale_u/features/statement/presentation/statement_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -28,6 +35,7 @@ class BuyerHomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _ProximityPush(),
                 const SizedBox(height: 12),
                 Text(
                   'Mi cuenta',
@@ -56,7 +64,24 @@ class BuyerHomePage extends StatelessWidget {
                   size: VendorControlSize.compact,
                   onPressed: context.read<AuthViewModel>().signOut,
                 ),
-                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => LegalLinks.openPrivacy(context),
+                  child: Text(
+                    'Política de privacidad',
+                    style: VendorLook.body.copyWith(
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      confirmAndDeleteAccount(context, isVendor: false),
+                  child: Text(
+                    'Eliminar mi cuenta',
+                    style: VendorLook.dangerText,
+                  ),
+                ),
+                const SizedBox(height: 4),
               ],
             ),
           ),
@@ -64,6 +89,42 @@ class BuyerHomePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Registra este teléfono para "Tu panadero está cerca" una vez por sesión.
+class _ProximityPush extends StatefulWidget {
+  const _ProximityPush();
+
+  @override
+  State<_ProximityPush> createState() => _ProximityPushState();
+}
+
+class _ProximityPushState extends State<_ProximityPush> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final registrar = context.read<PushRegistrar?>();
+      final uid = context.read<AuthViewModel>().session?.uid;
+      if (registrar == null || uid == null) return;
+      registrar.onForegroundMessage = (title, body) {
+        appMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 8),
+            content: Text(
+              body.isEmpty ? title : '$title. $body',
+              style: const TextStyle(fontSize: 17),
+            ),
+          ),
+        );
+      };
+      registrar.register(uid);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _FirstLink extends StatefulWidget {
@@ -75,6 +136,23 @@ class _FirstLink extends StatefulWidget {
 
 class _FirstLinkState extends State<_FirstLink> {
   final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _linkFromInvite();
+  }
+
+  /// Si instaló desde la invitación por WhatsApp, el código ya viene:
+  /// se escribe solo y se vincula. Si falla, queda escrito para reintentar.
+  Future<void> _linkFromInvite() async {
+    final code = await InstallInvite.take();
+    if (code == null || !mounted) return;
+    _controller.text = code;
+    final buyer = context.read<BuyerViewModel>();
+    if (buyer.isLinked || buyer.saving) return;
+    await buyer.linkWithCode(code);
+  }
 
   @override
   void dispose() {
@@ -110,6 +188,24 @@ class _FirstLinkState extends State<_FirstLink> {
           onPressed: buyer.saving
               ? null
               : () => buyer.linkWithCode(_controller.text),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Sin código también puedes ver por dónde va el panadero.',
+          textAlign: TextAlign.center,
+          style: BuyerLook.body,
+        ),
+        const SizedBox(height: 8),
+        VendorSecondaryButton(
+          label: 'Ver panadero',
+          size: VendorControlSize.compact,
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BuyerMapPage(accounts: []),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -374,10 +470,7 @@ class _VendorCardState extends State<_VendorCard> {
               ),
               children: [
                 if (movements.isEmpty)
-                  Text(
-                    'Aún no hay fiados ni pagos.',
-                    style: BuyerLook.body,
-                  )
+                  Text('Aún no hay fiados ni pagos.', style: BuyerLook.body)
                 else ...[
                   for (final movement in movements.take(visible))
                     _MovementRow(movement: movement),
@@ -386,13 +479,9 @@ class _VendorCardState extends State<_VendorCard> {
                       total: movements.length,
                       visible: visible,
                       onMore: () => setState(() {
-                        _visible = nextMovementCount(
-                          visible,
-                          movements.length,
-                        );
+                        _visible = nextMovementCount(visible, movements.length);
                       }),
-                      onLess: () =>
-                          setState(() => _visible = movementPageSize),
+                      onLess: () => setState(() => _visible = movementPageSize),
                     ),
                 ],
               ],
@@ -400,14 +489,39 @@ class _VendorCardState extends State<_VendorCard> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: VendorPrimaryButton(
-              label: sending ? 'Enviando…' : 'Déjame pan',
-              icon: Icons.bakery_dining,
-              busy: sending,
-              size: VendorControlSize.compact,
-              onPressed: sending
-                  ? null
-                  : () => context.read<BuyerViewModel>().requestPan(ledger),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: VendorPrimaryButton(
+                    label: sending ? 'Enviando…' : 'Déjame pan',
+                    icon: Icons.bakery_dining,
+                    busy: sending,
+                    size: VendorControlSize.compact,
+                    onPressed: sending
+                        ? null
+                        : () =>
+                              context.read<BuyerViewModel>().requestPan(ledger),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: VendorSecondaryButton(
+                    label: 'PDF',
+                    size: VendorControlSize.compact,
+                    onPressed: () => shareStatementPdf(
+                      context,
+                      Statement(
+                        vendorName: ledger.vendorLabel,
+                        clientName: ledger.client.name,
+                        movements: ledger.movements,
+                        balanceCents: ledger.balanceCents,
+                        generatedAt: DateTime.now(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

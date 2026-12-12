@@ -27,9 +27,10 @@ class AuthGate extends StatelessWidget {
       AuthStatus.unauthenticated || AuthStatus.loading => const LoginPage(),
       AuthStatus.authenticated => switch (roleStatus) {
         // El rol lo trae la nube: nadie elige ser vendedor desde el teléfono.
-        RoleStatus.ready => roleViewModel.canSell
-            ? const VendorHomePage()
-            : const BuyerHomePage(),
+        RoleStatus.ready =>
+          roleViewModel.canSell
+              ? const VendorHomePage()
+              : const BuyerHomePage(),
         RoleStatus.failed => const _AccountProblem(),
         RoleStatus.none || RoleStatus.unknown => const _Splash(),
       },

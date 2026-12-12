@@ -19,11 +19,23 @@ final class InviteCode {
   }
 
   static String? parse(String? raw) {
-    final cleaned = (raw ?? '')
-        .trim()
-        .toUpperCase()
-        .replaceAll(RegExp(r'[\s\-]'), '');
+    final cleaned = (raw ?? '').trim().toUpperCase().replaceAll(
+      RegExp(r'[\s\-]'),
+      '',
+    );
     if (!pattern.hasMatch(cleaned)) return null;
     return cleaned;
+  }
+
+  /// Código que llega en el enlace de Play Store (`referrer=codigo%3DXXXXXX`).
+  /// Play entrega el referrer ya decodificado: `codigo=XXXXXX`.
+  static String? fromReferrer(String? referrer) {
+    final raw = (referrer ?? '').trim();
+    if (raw.isEmpty) return null;
+    try {
+      return parse(Uri.splitQueryString(raw)['codigo']);
+    } catch (_) {
+      return null; // Referrer mal formado: queda el código a mano.
+    }
   }
 }

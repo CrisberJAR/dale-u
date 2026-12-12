@@ -63,10 +63,42 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  /// Limpieza que necesita la sesión todavía abierta (por ejemplo, borrar
+  /// el token de avisos de este teléfono). Si falla, se cierra igual.
+  Future<void> Function()? beforeSignOut;
+
+  /// Borra la cuenta en la nube y en el teléfono. Lo conecta el contenedor.
+  Future<void> Function(String uid)? deleteAccountAction;
+
+  /// Elimina la cuenta y cierra la sesión. Devuelve el error para mostrar,
+  /// o null si salió bien.
+  Future<String?> deleteAccount() async {
+    final uid = _session?.uid;
+    final action = deleteAccountAction;
+    if (uid == null || action == null) {
+      return 'No se pudo eliminar la cuenta. Inténtalo de nuevo.';
+    }
+    try {
+      await action(uid);
+    } catch (error) {
+      return error.toString();
+    }
+    await signOut();
+    return null;
+  }
+
   Future<void> signOut() async {
     final previous = _status;
     _status = AuthStatus.loading;
     notifyListeners();
+    final cleanup = beforeSignOut;
+    if (cleanup != null) {
+      try {
+        await cleanup().timeout(const Duration(seconds: 5));
+      } catch (error) {
+        debugPrint('Before sign out failed: ${error.runtimeType}');
+      }
+    }
     final result = await signOutUseCase();
     switch (result) {
       case Ok():

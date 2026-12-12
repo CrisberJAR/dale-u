@@ -76,6 +76,19 @@ class AppDatabase {
     }
   }
 
+  /// Borra del teléfono todo lo de un vendedor (al eliminar su cuenta).
+  Future<void> eraseVendor(String vendorUid) async {
+    await db.transaction((txn) async {
+      for (final table in const ['movements', 'pan_orders', 'clients']) {
+        await txn.delete(
+          table,
+          where: 'vendor_uid = ?',
+          whereArgs: [vendorUid],
+        );
+      }
+    });
+  }
+
   Future<void> backfillInviteCodes() async {
     final used = <String>{};
     final existing = await db.query('clients', columns: ['invite_code']);
@@ -95,10 +108,7 @@ class AppDatabase {
       used.add(code);
       await db.update(
         'clients',
-        {
-          'invite_code': code,
-          'pending_sync': 1,
-        },
+        {'invite_code': code, 'pending_sync': 1},
         where: 'id = ?',
         whereArgs: [row['id']],
       );
@@ -131,9 +141,7 @@ class AppDatabase {
         pending_sync INTEGER NOT NULL DEFAULT 1$extra
       )
     ''');
-    await db.execute(
-      'CREATE INDEX idx_clients_vendor ON clients(vendor_uid)',
-    );
+    await db.execute('CREATE INDEX idx_clients_vendor ON clients(vendor_uid)');
     if (withInvite) {
       await _createInviteIndex(db);
     }

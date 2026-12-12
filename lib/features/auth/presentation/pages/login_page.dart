@@ -1,3 +1,4 @@
+import 'package:dale_u/core/config/legal_links.dart';
 import 'package:dale_u/core/theme/look_switch.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
 import 'package:dale_u/features/auth/presentation/viewmodels/auth_view_model.dart';
@@ -25,7 +26,7 @@ class LoginPage extends StatelessWidget {
                 Icon(Icons.bakery_dining, size: 88, color: VendorLook.accent),
                 const SizedBox(height: 20),
                 Text(
-                  'Dale U',
+                  'Don Dale',
                   textAlign: TextAlign.center,
                   style: VendorLook.title.copyWith(fontSize: 36),
                 ),
@@ -79,7 +80,16 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const LookSwitchAction(),
-                const SizedBox(height: 16),
+                TextButton(
+                  onPressed: () => LegalLinks.openPrivacy(context),
+                  child: Text(
+                    'Política de privacidad',
+                    style: VendorLook.body.copyWith(
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
               ],
             ),
           ),

@@ -34,9 +34,7 @@ class GoogleAuthRemoteDataSource {
     }
 
     final credential = GoogleAuthProvider.credential(idToken: idToken);
-    final userCredential = await firebaseAuth.signInWithCredential(
-      credential,
-    );
+    final userCredential = await firebaseAuth.signInWithCredential(credential);
     final user = userCredential.user;
     if (user == null) {
       throw const AuthFailure.unknown();
@@ -51,9 +49,6 @@ class GoogleAuthRemoteDataSource {
   }
 
   Future<void> signOut() async {
-    await Future.wait<void>([
-      firebaseAuth.signOut(),
-      googleSignIn.signOut(),
-    ]);
+    await Future.wait<void>([firebaseAuth.signOut(), googleSignIn.signOut()]);
   }
 }

@@ -1,3 +1,5 @@
+import 'package:dale_u/core/config/legal_links.dart';
+import 'package:dale_u/features/auth/presentation/widgets/delete_account_dialog.dart';
 import 'package:dale_u/core/format/money.dart';
 import 'package:dale_u/core/theme/look_view_model.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
@@ -74,9 +76,9 @@ class _VendorHomePageState extends State<VendorHomePage> {
   }
 
   void _openClients() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const VendorClientsPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const VendorClientsPage()));
   }
 
   @override
@@ -360,6 +362,10 @@ class _VendorMenu extends StatelessWidget {
             look.toggle();
           case 'signOut':
             context.read<AuthViewModel>().signOut();
+          case 'privacy':
+            LegalLinks.openPrivacy(context);
+          case 'deleteAccount':
+            confirmAndDeleteAccount(context, isVendor: true);
         }
       },
       itemBuilder: (context) => [
@@ -375,6 +381,14 @@ class _VendorMenu extends StatelessWidget {
         PopupMenuItem<String>(
           value: 'signOut',
           child: Text('Cerrar sesión', style: VendorLook.subtitle),
+        ),
+        PopupMenuItem<String>(
+          value: 'privacy',
+          child: Text('Política de privacidad', style: VendorLook.subtitle),
+        ),
+        PopupMenuItem<String>(
+          value: 'deleteAccount',
+          child: Text('Eliminar mi cuenta', style: VendorLook.dangerText),
         ),
       ],
     );
@@ -416,11 +430,7 @@ class _ClientsButton extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                size: 24,
-                color: VendorLook.ink,
-              ),
+              Icon(Icons.chevron_right, size: 24, color: VendorLook.ink),
             ],
           ),
         ),
@@ -448,28 +458,30 @@ class _VoiceConsole extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 72,
-          child: FilledButton.icon(
-            onPressed: voice.toggle,
-            icon: Icon(
-              voice.isListening ? Icons.stop : Icons.mic,
-              size: 28,
-              color: VendorLook.onAccent,
-            ),
-            label: Text(
-              voice.isListening ? 'Detener' : 'Hablar',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
+        VendorPressable(
+          child: SizedBox(
+            height: 72,
+            child: FilledButton.icon(
+              onPressed: voice.toggle,
+              icon: Icon(
+                voice.isListening ? Icons.stop : Icons.mic,
+                size: 28,
                 color: VendorLook.onAccent,
               ),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: VendorLook.accent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(VendorLook.buttonRadius),
-                side: VendorLook.buttonSide,
+              label: Text(
+                voice.isListening ? 'Detener' : 'Hablar',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: VendorLook.onAccent,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: VendorLook.accent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(VendorLook.buttonRadius),
+                  side: VendorLook.buttonSide,
+                ),
               ),
             ),
           ),
@@ -489,15 +501,56 @@ class _VoiceConsole extends StatelessWidget {
           const SizedBox(height: 10),
           MicHearingBar(strength: voice.hearingStrength),
         ],
-        if (voice.errorMessage != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            voice.errorMessage!,
-            textAlign: TextAlign.center,
-            style: VendorLook.dangerText,
-          ),
-        ],
+        VendorReveal(
+          child: voice.errorMessage == null
+              ? null
+              : Padding(
+                  key: ValueKey(voice.errorMessage),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    voice.errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: VendorLook.dangerText,
+                  ),
+                ),
+        ),
+        const _UndoVoiceButton(),
       ],
+    );
+  }
+}
+
+/// Un minuto para corregir si el teléfono entendió mal. También vale decir
+/// "deshacer".
+class _UndoVoiceButton extends StatelessWidget {
+  const _UndoVoiceButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final clients = context.watch<ClientViewModel>();
+    final last = clients.undoableVoice;
+    return VendorReveal(
+      child: last == null
+          ? null
+          : Padding(
+              key: ValueKey(last),
+              padding: const EdgeInsets.only(top: 8),
+              child: VendorSecondaryButton(
+                label:
+                    'Deshacer: ${last.kind.spokenLabel.toLowerCase()} '
+                    'S/ ${formatSoles(last.amountCents)} · ${last.clientName}',
+                size: VendorControlSize.compact,
+                onPressed: clients.saving
+                    ? null
+                    : () async {
+                        final result = await clients.undoLastVoiceMovement();
+                        if (!context.mounted) return;
+                        await context.read<VoiceCaptureViewModel>().say(
+                          result.message,
+                        );
+                      },
+              ),
+            ),
     );
   }
 }
@@ -525,7 +578,7 @@ class MicHearingBar extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: ColoredBox(
-              color: active ? VendorLook.ink : const Color(0xFFDDDDDD),
+              color: active ? VendorLook.ink : VendorLook.meterOff,
               child: const SizedBox(height: 12),
             ),
           ),

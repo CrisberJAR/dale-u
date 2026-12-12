@@ -76,10 +76,12 @@ class NativeVoiceCaptureGateway implements VoiceCaptureGateway {
       final status = await Permission.microphone.status;
       if (status.isPermanentlyDenied) {
         onError(
-          'El micrófono está bloqueado. En Ajustes de Dale U, permite Micrófono y vuelve a pulsar Hablar.',
+          'El micrófono está bloqueado. En Ajustes de Don Dale, permite Micrófono y vuelve a pulsar Hablar.',
         );
       } else if (!status.isGranted) {
-        onError('Dale U necesita el micrófono. Pulsa Hablar y acepta el permiso.');
+        onError(
+          'Don Dale necesita el micrófono. Pulsa Hablar y acepta el permiso.',
+        );
       } else {
         onError('No se pudo iniciar la voz del teléfono. Inténtalo de nuevo.');
       }
