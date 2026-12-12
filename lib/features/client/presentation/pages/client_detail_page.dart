@@ -310,32 +310,57 @@ class _InviteBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final code = client.inviteCode;
     return VendorSurface(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.key_outlined,
-            size: VendorLook.iconSize,
-            color: VendorLook.muted,
+          Row(
+            children: [
+              Icon(
+                Icons.key_outlined,
+                size: VendorLook.iconSize,
+                color: VendorLook.muted,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Código para que vea su deuda',
+                      style: VendorLook.body,
+                    ),
+                    SelectableText(
+                      client.inviteCode.isEmpty ? '——' : client.inviteCode,
+                      style: VendorLook.title.copyWith(letterSpacing: 2),
+                    ),
+                    Text(
+                      'Mándale la invitación: al instalar se vincula solo. '
+                      'Si no, escribe este código una vez en la app.',
+                      style: VendorLook.body,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Código para que vea su deuda', style: VendorLook.body),
-                SelectableText(
-                  client.inviteCode.isEmpty ? '——' : client.inviteCode,
-                  style: VendorLook.title.copyWith(letterSpacing: 2),
-                ),
-                Text(
-                  'Dáselo. Lo escribe una vez en la app.',
-                  style: VendorLook.body,
-                ),
-              ],
+          if (code.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            VendorSecondaryButton(
+              label: 'Invitar por WhatsApp',
+              icon: Icons.share_outlined,
+              size: VendorControlSize.compact,
+              onPressed: () => shareInvite(
+                context,
+                clientName: client.name,
+                vendorName:
+                    context.read<AuthViewModel>().session?.displayName ?? '',
+                code: code,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -74,7 +74,7 @@ class GeolocatorLocationGateway implements LocationGateway {
         distanceFilter: 10,
         intervalDuration: const Duration(seconds: 5),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Dale U: estás en ruta',
+          notificationTitle: 'Don Dale: estás en ruta',
           notificationText:
               'Tus clientes ven por dónde vas. Sal de la ruta para apagarlo.',
           notificationChannelName: 'Ruta en curso',

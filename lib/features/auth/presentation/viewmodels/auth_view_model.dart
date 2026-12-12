@@ -67,6 +67,26 @@ class AuthViewModel extends ChangeNotifier {
   /// el token de avisos de este teléfono). Si falla, se cierra igual.
   Future<void> Function()? beforeSignOut;
 
+  /// Borra la cuenta en la nube y en el teléfono. Lo conecta el contenedor.
+  Future<void> Function(String uid)? deleteAccountAction;
+
+  /// Elimina la cuenta y cierra la sesión. Devuelve el error para mostrar,
+  /// o null si salió bien.
+  Future<String?> deleteAccount() async {
+    final uid = _session?.uid;
+    final action = deleteAccountAction;
+    if (uid == null || action == null) {
+      return 'No se pudo eliminar la cuenta. Inténtalo de nuevo.';
+    }
+    try {
+      await action(uid);
+    } catch (error) {
+      return error.toString();
+    }
+    await signOut();
+    return null;
+  }
+
   Future<void> signOut() async {
     final previous = _status;
     _status = AuthStatus.loading;

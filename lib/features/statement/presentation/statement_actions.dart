@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dale_u/features/client/domain/invite_message.dart';
 import 'package:dale_u/features/statement/data/statement_pdf.dart';
 import 'package:dale_u/features/statement/domain/statement.dart';
 import 'package:dale_u/features/statement/domain/whatsapp_reminder.dart';
@@ -63,6 +64,34 @@ Future<void> sendWhatsAppReminder(
     debugPrint('$stack');
     messenger?.showSnackBar(
       const SnackBar(content: Text('No se pudo armar el PDF.')),
+    );
+  }
+}
+
+/// Invitación por WhatsApp: enlace de Play Store con el código adentro
+/// (se vincula solo al instalar) y el código escrito como respaldo.
+Future<void> shareInvite(
+  BuildContext context, {
+  required String clientName,
+  required String vendorName,
+  required String code,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: InviteMessage.text(
+          clientName: clientName,
+          vendorName: vendorName,
+          code: code,
+        ),
+        subject: 'Tu cuenta en Don Dale',
+      ),
+    );
+  } catch (error) {
+    debugPrint('Share invite failed: ${error.runtimeType}');
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir WhatsApp.')),
     );
   }
 }

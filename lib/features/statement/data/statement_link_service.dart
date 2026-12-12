@@ -47,11 +47,15 @@ class StatementLinkService {
       return urlFor(saved);
     }
     final token = _newToken();
-    await _firestore.collection('statementLinks').doc(token).set({
-      'vendorUid': uid,
-      'clientId': id,
-      'createdAt': DateTime.now().millisecondsSinceEpoch,
-    }).timeout(_timeout);
+    await _firestore
+        .collection('statementLinks')
+        .doc(token)
+        .set({
+          'vendorUid': uid,
+          'clientId': id,
+          'createdAt': DateTime.now().millisecondsSinceEpoch,
+        })
+        .timeout(_timeout);
     await preferences.setString(key, token);
     return urlFor(token);
   }

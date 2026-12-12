@@ -28,13 +28,19 @@ $name = ($version -split '\+')[0]
 $symbols = "build\symbols\$version"
 New-Item -ItemType Directory -Force -Path $symbols | Out-Null
 
+# Flutter escribe avisos en stderr: en PowerShell 5.1 con "Stop" eso corta
+# el script aunque compile bien. Se juzga por el código de salida.
+$ErrorActionPreference = "Continue"
 flutter build apk --release --dart-define-from-file=.env --obfuscate --split-debug-info=$symbols
+if ($LASTEXITCODE -ne 0) { throw "Falló el APK." }
 flutter build appbundle --release --dart-define-from-file=.env --obfuscate --split-debug-info=$symbols
+if ($LASTEXITCODE -ne 0) { throw "Falló el AAB." }
+$ErrorActionPreference = "Stop"
 
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-Copy-Item "build\app\outputs\flutter-apk\app-release.apk" "dist\DaleU-$name.apk" -Force
-Copy-Item "build\app\outputs\bundle\release\app-release.aab" "dist\DaleU-$name.aab" -Force
+Copy-Item "build\app\outputs\flutter-apk\app-release.apk" "dist\DonDale-$name.apk" -Force
+Copy-Item "build\app\outputs\bundle\release\app-release.aab" "dist\DonDale-$name.aab" -Force
 Write-Host "Listo:"
-Write-Host "  dist\DaleU-$name.apk  (instalar a mano)"
-Write-Host "  dist\DaleU-$name.aab  (subir a Play Console)"
+Write-Host "  dist\DonDale-$name.apk  (instalar a mano)"
+Write-Host "  dist\DonDale-$name.aab  (subir a Play Console)"
 Write-Host "  $symbols  (guárdalo: sirve para leer los errores ofuscados)"

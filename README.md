@@ -1,4 +1,4 @@
-# Dale U
+# Don Dale
 
 App de ruta de venta de pan. El vendedor anota fiados y pagos con la voz,
 sin señal, y sus clientes ven su deuda y por dónde va el panadero.
@@ -16,11 +16,11 @@ sin señal, y sus clientes ven su deuda y por dónde va el panadero.
 |---|---|
 | `lib/` | App Flutter (Clean Architecture por función: `domain`, `data`, `presentation`) |
 | `test/` | Pruebas de la app (`flutter test`) |
-| `functions/` | Cloud Functions: saldo en la nube, aviso de cercanía, página del estado de cuenta |
+| `functions/` | Cloud Functions **opcionales** (plan Blaze): saldo en la nube, aviso de cercanía, página del estado de cuenta |
 | `firestore.rules` | Reglas de seguridad de Firestore |
 | `firestore-tests/` | Pruebas de las reglas con el emulador |
 | `firestore.indexes.json` | Índices (bajada incremental y suma del saldo) |
-| `hosting/` | Página base de Firebase Hosting (el enlace `/e/...` lo atiende la función) |
+| `hosting/` | Firebase Hosting: `privacidad.html` y `eliminar-cuenta.html` (URLs para Play Console); el enlace `/e/...` lo atiende la función |
 
 ## Arranque local
 
@@ -42,24 +42,35 @@ cd firestore-tests && npm ci && npm test        # reglas (necesita Java 21)
 
 GitHub Actions corre las tres en cada cambio (`.github/workflows/ci.yml`).
 
-## Desplegar el backend (una vez y tras cada cambio)
+## Desplegar el backend (plan gratuito Spark)
 
-Requiere el plan **Blaze** de Firebase (las Cloud Functions no van en el plan
-gratuito; el uso de esta app cabe holgado en la cuota gratis del Blaze).
+La app funciona con el plan **Spark** (gratis, sin tarjeta):
 
 ```bash
 npm install -g firebase-tools
 firebase login
-firebase deploy --only firestore:rules,firestore:indexes
-cd functions && npm ci && cd ..
-firebase deploy --only functions,hosting
+firebase deploy --only firestore:rules,firestore:indexes,hosting
 ```
 
-- **Región:** las funciones usan `us-central1`. Si tu Firestore está en otra
-  ubicación, cambia `REGION` en `functions/src/index.ts` y la región del
-  rewrite en `firebase.json`.
-- Los índices tardan unos minutos en construirse. Mientras tanto la app baja
-  todo como antes y la función del saldo suma leyendo los movimientos.
+Con Spark **no** hay Cloud Functions. Lo que cambia:
+
+| Función | Sin Cloud Functions |
+|---|---|
+| Saldo del comprador | Igual: la app suma los movimientos |
+| Eliminar cuenta | Igual: lo hace la app (reglas de Firestore) |
+| "Tu panadero está cerca" (notificación) | **No llega.** El mapa del panadero sí funciona |
+| Enlace web del estado de cuenta | No (ya estaba en pausa: se manda el PDF) |
+
+### Si algún día pasas a Blaze
+
+Blaze cobra solo lo que pase de la cuota gratis; para esta app suele ser
+S/ 0, pero pide tarjeta. Pon una alerta de presupuesto de 1 USD.
+
+1. Vuelve a poner en `firebase.json` → `hosting` el rewrite
+   `{"source": "/e/**", "function": {"functionId": "estadoCuenta", "region": "us-central1"}}`.
+2. `cd functions && npm ci && cd .. && firebase deploy --only functions,hosting`
+3. **Región:** las funciones usan `us-central1`. Si tu Firestore está en otra
+   ubicación, cambia `REGION` en `functions/src/index.ts` y la del rewrite.
 
 ## App Check (recomendado)
 
@@ -75,7 +86,7 @@ consola de Android Studio y se registra en App Check → Administrar tokens.
 ## Entregar una versión
 
 1. Sube `version:` en `pubspec.yaml` (por ejemplo `1.0.1+2`).
-2. `.\scripts\build_apk.ps1` → deja `dist/DaleU-x.y.z.apk` y `.aab`.
+2. `.\scripts\build_apk.ps1` → deja `dist/DonDale-x.y.z.apk` y `.aab`.
 3. Sube el `.aab` a Play Console (prueba interna primero).
 4. Guarda `build/symbols/<versión>`: sirve para leer los errores ofuscados.
 
@@ -83,7 +94,26 @@ consola de Android Studio y se registra en App Check → Administrar tokens.
 fuera de esta computadora** (gestor de contraseñas). Sin ellos no se puede
 actualizar la app en Play Store. Activa también *Play App Signing*.
 
+## Cómo el cliente ve su fiado
+
+1. El vendedor abre la ficha del cliente → **Invitar por WhatsApp**.
+2. El mensaje trae el enlace de Play Store con el código adentro
+   (`referrer=codigo=XXXXXX`) y el código escrito.
+3. El cliente instala, entra con Google y queda vinculado solo
+   (`lib/features/buyer/data/install_invite.dart`).
+4. Respaldo: si instaló por otro lado o ya tenía la app, escribe el código
+   de 6 letras en "Mi cuenta" → **Vincular**.
+
 ## Datos y privacidad
+
+- Política: `https://don-dale-5b361.web.app/privacidad.html`. Eliminación de
+  cuenta: `https://don-dale-5b361.web.app/eliminar-cuenta.html`.
+- "Eliminar mi cuenta" (menú ⚙ del vendedor, o abajo en la pantalla del
+  cliente) pide otra vez la cuenta de Google y borra desde el teléfono todo lo
+  de esa cuenta en la nube y el usuario de Firebase
+  (`lib/features/auth/data/services/account_deletion_service.dart`). Al
+  comprador solo se le suelta la ficha; la deuda queda en la libreta del
+  vendedor.
 
 - El vendedor puede editar o anular movimientos; el comprador solo ve los
   vigentes (lo anulado no aparece).

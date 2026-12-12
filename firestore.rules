@@ -125,6 +125,26 @@ service cloud.firestore {
         && getAfter(invitePath).data.clientId == clientId;
     }
 
+    // Eliminar cuenta: el comprador suelta su ficha. Solo cambia linkedUid
+    // de él a vacío; la deuda queda con el vendedor.
+    function isReleasingClient() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isSignedIn()
+        && before.get('linkedUid', '') == request.auth.uid
+        && after.linkedUid == ''
+        && after.diff(before).affectedKeys().hasOnly(['linkedUid', 'updatedAt']);
+    }
+
+    function isReleasingInvite() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isSignedIn()
+        && before.get('linkedUid', '') == request.auth.uid
+        && after.linkedUid == ''
+        && after.diff(before).affectedKeys().hasOnly(['linkedUid']);
+    }
+
     function invitePayloadValid() {
       let data = request.resource.data;
       return data.keys().hasOnly([
@@ -226,7 +246,8 @@ service cloud.firestore {
         && request.auth.uid == userId
         && selfSignupValid();
       allow update: if isAdmin() && adminRoleChangeValid();
-      allow delete: if false;
+      // Eliminar cuenta: cada quien borra la suya (va al final del borrado).
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
 
     // vendors/{uid}: lo único público del vendedor, su nombre visible.
@@ -243,7 +264,7 @@ service cloud.firestore {
 
       allow read: if isSignedIn();
       allow create, update: if isSellingOwner(vendorId) && vendorNameValid();
-      allow delete: if false;
+      allow delete: if isOwner(vendorId);
 
       // Un solo punto. No va en el documento público del nombre.
       match /presence/{docId} {
@@ -272,7 +293,7 @@ service cloud.firestore {
         allow create, update: if docId == 'current'
           && isSellingOwner(vendorId)
           && (presenceOnRouteValid() || presenceOffRouteValid());
-        allow delete: if false;
+        allow delete: if docId == 'current' && isOwner(vendorId);
       }
 
       match /inbox/{buyerId} {
@@ -307,7 +328,8 @@ service cloud.firestore {
         allow read: if isOwner(vendorId)
           || (isSignedIn() && request.auth.uid == buyerId);
         allow create, update: if panFromBuyerValid() || panSeenByVendor();
-        allow delete: if isSellingOwner(vendorId);
+        allow delete: if isSellingOwner(vendorId)
+          || (isSignedIn() && request.auth.uid == buyerId);
       }
     }
 
@@ -376,6 +398,7 @@ service cloud.firestore {
         (isSeller() && request.auth.uid == resource.data.vendorUid
           && invitePayloadValid())
         || isClaimingInvite()
+        || isReleasingInvite()
       );
       allow delete: if isSeller() && request.auth.uid == resource.data.vendorUid;
     }
@@ -390,7 +413,7 @@ service cloud.firestore {
         isSellingOwner(vendorId)
           && clientId.matches('^[A-Za-z0-9_-]{8,64}$')
           && clientPayloadValid(vendorId)
-      ) || isClaimingClient(vendorId, clientId);
+      ) || isClaimingClient(vendorId, clientId) || isReleasingClient();
       allow delete: if isSellingOwner(vendorId);
 
       match /movements/{movementId} {

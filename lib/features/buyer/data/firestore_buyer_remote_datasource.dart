@@ -64,13 +64,12 @@ class FirestoreBuyerRemoteDataSource implements BuyerRemoteDataSource {
       'linkedUid': uid,
     });
     batch.update(
-      firestore.collection('vendors').doc(vendor).collection('clients').doc(
-        client,
-      ),
-      {
-        'linkedUid': uid,
-        'updatedAt': DateTime.now().millisecondsSinceEpoch,
-      },
+      firestore
+          .collection('vendors')
+          .doc(vendor)
+          .collection('clients')
+          .doc(client),
+      {'linkedUid': uid, 'updatedAt': DateTime.now().millisecondsSinceEpoch},
     );
     batch.set(_links(uid).doc(account.id), {
       'vendorUid': vendor,
@@ -241,12 +240,15 @@ class FirestoreBuyerRemoteDataSource implements BuyerRemoteDataSource {
     final uid = InputSanitizer.uid(buyerUid);
     if (uid == null) return;
     try {
-      await _links(uid).doc(account.id).set({
-        'vendorUid': account.vendorUid,
-        'clientId': account.clientId,
-        'vendorName': account.vendorName,
-        'linkedAt': DateTime.now().millisecondsSinceEpoch,
-      }).timeout(_timeout);
+      await _links(uid)
+          .doc(account.id)
+          .set({
+            'vendorUid': account.vendorUid,
+            'clientId': account.clientId,
+            'vendorName': account.vendorName,
+            'linkedAt': DateTime.now().millisecondsSinceEpoch,
+          })
+          .timeout(_timeout);
       await _writeVendorMarker(uid, account);
     } on FirebaseException catch (error) {
       throw _map(error);

@@ -23,10 +23,7 @@ abstract class ClientRepository {
     required double? longitude,
   });
 
-  Future<void> deactivate({
-    required String vendorUid,
-    required String id,
-  });
+  Future<void> deactivate({required String vendorUid, required String id});
 
   /// Sube pendientes y baja remotos. No debe lanzar al UI.
   Future<void> syncPending(String vendorUid);

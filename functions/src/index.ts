@@ -1,5 +1,5 @@
 /**
- * Cloud Functions de Dale U.
+ * Cloud Functions de Don Dale.
  *
  * - recalcularSaldo: mantiene `balanceCents` en cada ficha de cliente. El
  *   comprador lee su saldo con una sola lectura.

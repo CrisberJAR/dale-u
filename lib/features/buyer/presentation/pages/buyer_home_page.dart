@@ -1,3 +1,6 @@
+import 'package:dale_u/core/config/legal_links.dart';
+import 'package:dale_u/features/buyer/data/install_invite.dart';
+import 'package:dale_u/features/auth/presentation/widgets/delete_account_dialog.dart';
 import 'package:dale_u/core/format/money.dart';
 import 'package:dale_u/core/theme/look_switch.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
@@ -61,7 +64,24 @@ class BuyerHomePage extends StatelessWidget {
                   size: VendorControlSize.compact,
                   onPressed: context.read<AuthViewModel>().signOut,
                 ),
-                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => LegalLinks.openPrivacy(context),
+                  child: Text(
+                    'Política de privacidad',
+                    style: VendorLook.body.copyWith(
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      confirmAndDeleteAccount(context, isVendor: false),
+                  child: Text(
+                    'Eliminar mi cuenta',
+                    style: VendorLook.dangerText,
+                  ),
+                ),
+                const SizedBox(height: 4),
               ],
             ),
           ),
@@ -116,6 +136,23 @@ class _FirstLink extends StatefulWidget {
 
 class _FirstLinkState extends State<_FirstLink> {
   final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _linkFromInvite();
+  }
+
+  /// Si instaló desde la invitación por WhatsApp, el código ya viene:
+  /// se escribe solo y se vincula. Si falla, queda escrito para reintentar.
+  Future<void> _linkFromInvite() async {
+    final code = await InstallInvite.take();
+    if (code == null || !mounted) return;
+    _controller.text = code;
+    final buyer = context.read<BuyerViewModel>();
+    if (buyer.isLinked || buyer.saving) return;
+    await buyer.linkWithCode(code);
+  }
 
   @override
   void dispose() {
@@ -433,10 +470,7 @@ class _VendorCardState extends State<_VendorCard> {
               ),
               children: [
                 if (movements.isEmpty)
-                  Text(
-                    'Aún no hay fiados ni pagos.',
-                    style: BuyerLook.body,
-                  )
+                  Text('Aún no hay fiados ni pagos.', style: BuyerLook.body)
                 else ...[
                   for (final movement in movements.take(visible))
                     _MovementRow(movement: movement),
@@ -445,13 +479,9 @@ class _VendorCardState extends State<_VendorCard> {
                       total: movements.length,
                       visible: visible,
                       onMore: () => setState(() {
-                        _visible = nextMovementCount(
-                          visible,
-                          movements.length,
-                        );
+                        _visible = nextMovementCount(visible, movements.length);
                       }),
-                      onLess: () =>
-                          setState(() => _visible = movementPageSize),
+                      onLess: () => setState(() => _visible = movementPageSize),
                     ),
                 ],
               ],

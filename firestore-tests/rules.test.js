@@ -10,6 +10,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   collectionGroup,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -256,5 +257,38 @@ describe("enlace del estado de cuenta y teléfonos", () => {
     const device = { token: "x".repeat(40), platform: "android", updatedAt: Date.now() };
     await assertSucceeds(setDoc(doc(as(BUYER), `users/${BUYER}/devices/install-0001`), device));
     await assertFails(setDoc(doc(as(STRANGER), `users/${BUYER}/devices/install-0002`), device));
+  });
+});
+
+describe("eliminar cuenta", () => {
+  test("el comprador suelta su ficha y su invitación", async () => {
+    await seed({ linkedUid: BUYER, withMarker: true });
+    const db = as(BUYER);
+    await assertSucceeds(updateDoc(doc(db, `vendors/${VENDOR}/clients/${CLIENT}`), { linkedUid: "", updatedAt: Date.now() }));
+    await assertSucceeds(updateDoc(doc(db, `invites/${CODE}`), { linkedUid: "" }));
+    await assertSucceeds(deleteDoc(doc(db, `buyers/${BUYER}/vendors/${VENDOR}`)));
+    await assertSucceeds(deleteDoc(doc(db, `users/${BUYER}`)));
+  });
+
+  test("al soltar la ficha no puede cambiar nada más", async () => {
+    await seed({ linkedUid: BUYER });
+    await assertFails(
+      updateDoc(doc(as(BUYER), `vendors/${VENDOR}/clients/${CLIENT}`), { linkedUid: "", name: "Otra" }),
+    );
+  });
+
+  test("nadie suelta una ficha que no es suya", async () => {
+    await seed({ linkedUid: BUYER });
+    await assertFails(updateDoc(doc(as(STRANGER), `vendors/${VENDOR}/clients/${CLIENT}`), { linkedUid: "", updatedAt: Date.now() }));
+    await assertFails(updateDoc(doc(as(STRANGER), `invites/${CODE}`), { linkedUid: "" }));
+  });
+
+  test("cada quien borra solo su propia cuenta y su ruta", async () => {
+    await seed();
+    await assertFails(deleteDoc(doc(as(STRANGER), `users/${BUYER}`)));
+    await assertFails(deleteDoc(doc(as(STRANGER), `vendors/${VENDOR}/presence/current`)));
+    await assertSucceeds(deleteDoc(doc(as(VENDOR), `vendors/${VENDOR}/presence/current`)));
+    await assertSucceeds(deleteDoc(doc(as(VENDOR), `vendors/${VENDOR}`)));
+    await assertSucceeds(deleteDoc(doc(as(VENDOR), `users/${VENDOR}`)));
   });
 });

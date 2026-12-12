@@ -21,7 +21,7 @@ final class StatementPdf {
     final doc = pw.Document(
       title: 'Estado de cuenta de ${statement.clientName}',
       author: statement.vendorLabel,
-      creator: 'Dale U',
+      creator: 'Don Dale',
     );
     final balanceColor = statement.balanceCents > 0 ? _debt : _paid;
 

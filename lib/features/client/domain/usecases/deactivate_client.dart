@@ -4,8 +4,10 @@ import 'package:dale_u/core/security/input_sanitizer.dart';
 import 'package:dale_u/features/client/domain/repositories/client_repository.dart';
 
 /// Saldo local del cliente en céntimos (positivo = debe).
-typedef ClientBalanceLookup =
-    Future<int> Function({required String vendorUid, required String clientId});
+typedef ClientBalanceLookup = Future<int> Function({
+  required String vendorUid,
+  required String clientId,
+});
 
 /// Saca al cliente de la ruta. No se puede si todavía debe o tiene saldo a
 /// favor: la deuda dejaría de verse en los totales.

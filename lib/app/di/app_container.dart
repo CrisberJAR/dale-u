@@ -1,3 +1,4 @@
+import 'package:dale_u/features/auth/data/services/account_deletion_service.dart';
 import 'package:dale_u/core/config/app_env.dart';
 import 'package:dale_u/core/database/app_database.dart';
 import 'package:dale_u/core/sync/sync_cursor_store.dart';
@@ -204,32 +205,38 @@ class AppContainer {
       remote: presenceRemote,
       nameOf: buyerRemote.fetchVendorName,
     );
-    radarViewModel = DebtorRadarViewModel(
-      store: RadarMuteStore(preferences),
-    );
+    radarViewModel = DebtorRadarViewModel(store: RadarMuteStore(preferences));
     lookViewModel = LookViewModel(store: LookStore(preferences));
     statementLinks = StatementLinkService(preferences: preferences);
     pushRegistrar = PushRegistrar(preferences: preferences);
     authViewModel.beforeSignOut = pushRegistrar.unregister;
+    final accountDeletion = AccountDeletionService(
+      database: database,
+      preferences: preferences,
+      googleSignIn: _googleSignIn,
+    );
+    authViewModel.deleteAccountAction = accountDeletion.deleteAccount;
     voiceCaptureViewModel = VoiceCaptureViewModel(
       capture: NativeVoiceCaptureGateway(),
       playback: NativeVoicePlaybackGateway(),
-      registerClientByVoice: ({required String name, required String phone}) async {
-        final ok = await clientViewModel.addClient(name: name, phone: phone);
-        if (ok) return null;
-        return clientViewModel.errorMessage ?? 'No se pudo guardar el cliente.';
-      },
-      recordLedgerByVoice: ({
-        required kind,
-        required spokenName,
-        required amountCents,
-      }) {
-        return clientViewModel.recordLedgerByVoice(
-          kind: kind,
-          spokenName: spokenName,
-          amountCents: amountCents,
-        );
-      },
+      registerClientByVoice:
+          ({required String name, required String phone}) async {
+            final ok = await clientViewModel.addClient(
+              name: name,
+              phone: phone,
+            );
+            if (ok) return null;
+            return clientViewModel.errorMessage ??
+                'No se pudo guardar el cliente.';
+          },
+      recordLedgerByVoice:
+          ({required kind, required spokenName, required amountCents}) {
+            return clientViewModel.recordLedgerByVoice(
+              kind: kind,
+              spokenName: spokenName,
+              amountCents: amountCents,
+            );
+          },
       queryBalanceByVoice: ({required spokenName}) {
         return clientViewModel.queryBalanceByVoice(spokenName: spokenName);
       },

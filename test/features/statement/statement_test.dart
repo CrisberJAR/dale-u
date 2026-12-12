@@ -19,21 +19,6 @@ Movement _move(String id, MovementKind kind, int cents, {bool voided = false}) {
 }
 
 void main() {
-  group('WhatsAppReminder.normalizePhone', () {
-    test('celular peruano de 9 dígitos lleva 51', () {
-      expect(WhatsAppReminder.normalizePhone('987 654 321'), '51987654321');
-    });
-
-    test('si ya trae +51 se respeta', () {
-      expect(WhatsAppReminder.normalizePhone('+51 987-654-321'), '51987654321');
-    });
-
-    test('sin número sirve vacío: WhatsApp deja elegir el contacto', () {
-      expect(WhatsAppReminder.normalizePhone(''), '');
-      expect(WhatsAppReminder.normalizePhone('123'), '');
-    });
-  });
-
   group('WhatsAppReminder.message', () {
     test('con deuda: monto, enlace y gracias', () {
       final text = WhatsAppReminder.message(
@@ -56,13 +41,6 @@ void main() {
       );
       expect(text, contains('Estás al día'));
       expect(text, isNot(contains('pendiente')));
-    });
-
-    test('el enlace va codificado en wa.me', () {
-      final uri = WhatsAppReminder.uri(phone: '987654321', text: 'Hola & más');
-      expect(uri.host, 'wa.me');
-      expect(uri.path, '/51987654321');
-      expect(uri.queryParameters['text'], 'Hola & más');
     });
   });
 

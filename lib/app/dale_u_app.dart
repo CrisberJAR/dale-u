@@ -126,7 +126,7 @@ class _ThemedApp extends StatelessWidget {
   Widget build(BuildContext context) {
     context.watch<LookViewModel>();
     return MaterialApp(
-      title: 'Dale U',
+      title: 'Don Dale',
       scaffoldMessengerKey: appMessengerKey,
       debugShowCheckedModeBanner: false,
       locale: const Locale('es', 'PE'),

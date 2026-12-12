@@ -24,7 +24,8 @@ final class Statement {
   /// Positivo: debe. Negativo: tiene a favor.
   final int balanceCents;
 
-  String get vendorLabel => vendorName.trim().isEmpty ? 'Tu panadero' : vendorName;
+  String get vendorLabel =>
+      vendorName.trim().isEmpty ? 'Tu panadero' : vendorName;
 
   String get balanceLine {
     if (balanceCents > 0) return 'Debe S/ ${formatSoles(balanceCents)}';

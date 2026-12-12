@@ -165,10 +165,7 @@ class BuyerViewModel extends ChangeNotifier {
 
       await remote.claimAndLink(code: code, buyerUid: uid, account: account);
 
-      final accounts = [
-        ..._ledgers.map((ledger) => ledger.account),
-        account,
-      ];
+      final accounts = [..._ledgers.map((ledger) => ledger.account), account];
       _ledgers = await _loadAll(uid, accounts);
       return true;
     } on BuyerException catch (error) {

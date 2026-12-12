@@ -64,3 +64,9 @@ functions/node_modules/
 functions/lib/
 firestore-tests/node_modules/
 *.log
+
+# Caché local de Firebase Hosting
+.firebase/
+
+# Notas privadas de Play Store (correos de testers)
+play_store/ESTADO-PLAY-STORE.md

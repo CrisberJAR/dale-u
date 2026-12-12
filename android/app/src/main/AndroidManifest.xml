@@ -11,7 +11,7 @@
     <!-- Android 13+: aviso de "en ruta" y "tu panadero está cerca". -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="Dale U"
+        android:label="Don Dale"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
