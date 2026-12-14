@@ -10,6 +10,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createProximityChannel()
+        createNoticeChannel()
     }
 
     /**
@@ -30,7 +31,23 @@ class MainActivity : FlutterActivity() {
         manager.createNotificationChannel(channel)
     }
 
+    /** Canal de lo que escribe el panadero: "hoy no hay pan". */
+    private fun createNoticeChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(NOTICE_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            NOTICE_CHANNEL_ID,
+            "Avisos del panadero",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Cuando tu panadero avisa que no hay pan o que pasa más tarde."
+        }
+        manager.createNotificationChannel(channel)
+    }
+
     private companion object {
         const val CHANNEL_ID = "panadero_cerca"
+        const val NOTICE_CHANNEL_ID = "avisos"
     }
 }

@@ -1,7 +1,8 @@
 import 'package:dale_u/features/notice/domain/vendor_notice.dart';
 
 abstract class NoticeRemote {
-  Future<void> sendToBuyers({
+  /// Devuelve a cuántos compradores les llegó.
+  Future<int> sendToBuyers({
     required String vendorUid,
     required String vendorName,
     required String body,
@@ -10,8 +11,8 @@ abstract class NoticeRemote {
 
   Stream<List<VendorNotice>> watchBuyer(String buyerUid);
 
-  /// El comprador ya lo leyó: se borra. No se archiva.
-  Future<void> markSeen({
+  /// El comprador lo quita de su lista.
+  Future<void> remove({
     required String buyerUid,
     required String vendorUid,
   });

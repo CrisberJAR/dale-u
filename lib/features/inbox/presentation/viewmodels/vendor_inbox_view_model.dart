@@ -57,7 +57,7 @@ class VendorInboxViewModel extends ChangeNotifier {
       return heard == null || item.createdAt.isAfter(heard);
     }).toList();
     if (newcomers.isNotEmpty) {
-      _freshSpoken = newcomers.first.label;
+      _freshSpoken = newcomers.first.spokenLine;
     }
     _heardAt.clear();
     for (final item in requests) {

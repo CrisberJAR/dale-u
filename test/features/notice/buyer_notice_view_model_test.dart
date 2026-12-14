@@ -5,6 +5,7 @@ import 'package:dale_u/core/error/result.dart';
 import 'package:dale_u/features/auth/domain/entities/user_session.dart';
 import 'package:dale_u/features/auth/domain/repositories/auth_repository.dart';
 import 'package:dale_u/features/auth/domain/usecases/observe_auth_state.dart';
+import 'package:dale_u/features/notice/data/notice_read_store.dart';
 import 'package:dale_u/features/notice/data/notice_remote.dart';
 import 'package:dale_u/features/notice/domain/vendor_notice.dart';
 import 'package:dale_u/features/notice/presentation/viewmodels/buyer_notice_view_model.dart';
@@ -32,18 +33,18 @@ class _FakeNotice implements NoticeRemote {
   final seen = <String>[];
 
   @override
-  Future<void> sendToBuyers({
+  Future<int> sendToBuyers({
     required String vendorUid,
     required String vendorName,
     required String body,
     required List<String> buyerUids,
-  }) async {}
+  }) async => buyerUids.length;
 
   @override
   Stream<List<VendorNotice>> watchBuyer(String buyerUid) => controller.stream;
 
   @override
-  Future<void> markSeen({
+  Future<void> remove({
     required String buyerUid,
     required String vendorUid,
   }) async {
@@ -51,12 +52,12 @@ class _FakeNotice implements NoticeRemote {
   }
 }
 
-VendorNotice _notice() {
+VendorNotice _notice({DateTime? at}) {
   return VendorNotice(
     vendorUid: 'vendor1',
     vendorName: 'Ana',
     body: 'Hoy no hay pan',
-    createdAt: DateTime(2026, 9, 2, 8),
+    createdAt: at ?? DateTime(2026, 9, 2, 8),
   );
 }
 
@@ -66,24 +67,65 @@ Future<void> _pump() async {
 }
 
 void main() {
-  test('muestra el aviso y Entendido lo quita', () async {
-    final remote = _FakeNotice();
-    final viewModel = BuyerNoticeViewModel(
-      observeAuthState: ObserveAuthState(_FakeAuth()),
-      remote: remote,
-    );
-    await _pump();
+  late _FakeNotice remote;
+  late NoticeReadStore reads;
 
+  BuyerNoticeViewModel build() => BuyerNoticeViewModel(
+    observeAuthState: ObserveAuthState(_FakeAuth()),
+    remote: remote,
+    readStore: reads,
+    now: () => DateTime(2026, 9, 2, 12),
+  );
+
+  setUp(() {
+    remote = _FakeNotice();
+    reads = NoticeReadStore.memory();
+  });
+
+  test('Entendido deja de resaltarlo pero sigue en Avisos', () async {
+    final viewModel = build();
+    await _pump();
     remote.controller.add([_notice()]);
     await _pump();
-    expect(viewModel.notices.single.body, 'Hoy no hay pan');
-    expect(viewModel.notices.single.headline, 'Ana avisa');
+    expect(viewModel.unread.single.headline, 'Ana avisa');
 
-    await viewModel.markSeen(viewModel.notices.single);
+    await viewModel.markRead(viewModel.unread.single);
+    expect(viewModel.unread, isEmpty);
+    expect(viewModel.notices.single.body, 'Hoy no hay pan');
+    expect(remote.seen, isEmpty);
+    viewModel.dispose();
+
+    // Al reabrir la app no vuelve a salir como nuevo.
+    final reopened = build();
+    await _pump();
+    remote.controller.add([_notice()]);
+    await _pump();
+    expect(reopened.unread, isEmpty);
+
+    // Uno más nuevo del mismo vendedor sí.
+    remote.controller.add([_notice(at: DateTime(2026, 9, 2, 11))]);
+    await _pump();
+    expect(reopened.unread, hasLength(1));
+    reopened.dispose();
+  });
+
+  test('borrar lo quita de la nube', () async {
+    final viewModel = build();
+    await _pump();
+    remote.controller.add([_notice()]);
+    await _pump();
+    await viewModel.remove(viewModel.notices.single);
     expect(viewModel.notices, isEmpty);
     expect(remote.seen, ['buyer1/vendor1']);
+    viewModel.dispose();
+  });
 
-    await remote.controller.close();
+  test('uno de hace más de una semana no se muestra', () async {
+    final viewModel = build();
+    await _pump();
+    remote.controller.add([_notice(at: DateTime(2026, 8, 20))]);
+    await _pump();
+    expect(viewModel.notices, isEmpty);
     viewModel.dispose();
   });
 }

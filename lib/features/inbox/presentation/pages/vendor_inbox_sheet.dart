@@ -1,3 +1,4 @@
+import 'package:dale_u/core/format/money.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
 import 'package:dale_u/features/client/presentation/pages/client_detail_page.dart';
 import 'package:dale_u/features/inbox/domain/pan_request.dart';
@@ -119,6 +120,20 @@ class _PanCard extends StatelessWidget {
               request.label,
               textAlign: TextAlign.center,
               style: VendorLook.subtitle,
+            ),
+            if (request.detail.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                request.detail,
+                textAlign: TextAlign.center,
+                style: VendorLook.title.copyWith(fontSize: 18),
+              ),
+            ],
+            const SizedBox(height: 2),
+            Text(
+              spokenStamp(request.createdAt),
+              textAlign: TextAlign.center,
+              style: VendorLook.body.copyWith(fontSize: 14),
             ),
             const SizedBox(height: 8),
             VendorPrimaryButton(

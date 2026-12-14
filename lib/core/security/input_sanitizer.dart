@@ -68,6 +68,21 @@ final class InputSanitizer {
     return _limit(cleaned, maxNoticeLength);
   }
 
+  static const maxPanNoteLength = 80;
+  static const maxPanCentimos = 100000;
+
+  /// Qué pan pide el cliente. Opcional: vacío si no escribió nada.
+  static String panNote(String? raw) {
+    return _limit(spokenText(raw), maxPanNoteLength).trim();
+  }
+
+  /// Monto del pedido en céntimos, hasta S/ 1,000. Null si no sirve.
+  static int? panCentimos(int? raw) {
+    final cents = centimos(raw);
+    if (cents == null || cents > maxPanCentimos) return null;
+    return cents;
+  }
+
   /// Texto dictado: sin controles, recortado. No ejecuta comandos.
   static String spokenText(String? raw) {
     final cleaned = _clean(raw).replaceAll(RegExp(r'\s+'), ' ');

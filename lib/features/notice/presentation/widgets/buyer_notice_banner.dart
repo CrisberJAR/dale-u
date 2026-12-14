@@ -9,7 +9,7 @@ class BuyerNoticeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notices = context.watch<BuyerNoticeViewModel>().notices;
+    final notices = context.watch<BuyerNoticeViewModel>().unread;
     if (notices.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -45,7 +45,7 @@ class _NoticeCard extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () {
-                context.read<BuyerNoticeViewModel>().markSeen(notice);
+                context.read<BuyerNoticeViewModel>().markRead(notice);
               },
               child: Text('Entendido', style: BuyerLook.subtitle),
             ),

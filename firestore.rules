@@ -303,8 +303,18 @@ service cloud.firestore {
             && request.auth.uid == buyerId
             && isLinkedBuyerOf(vendorId)
             && data.keys().hasOnly([
-                'buyerUid', 'clientId', 'clientName', 'createdAt', 'seen'
+                'buyerUid', 'clientId', 'clientName', 'createdAt', 'seen',
+                'note', 'amountCents'
               ])
+            // Opcionales: qué pan y cuánto (céntimos, hasta S/ 1,000).
+            && (!data.keys().hasAny(['note'])
+              || (data.note is string
+                && data.note.size() >= 1
+                && data.note.size() <= 80))
+            && (!data.keys().hasAny(['amountCents'])
+              || (data.amountCents is int
+                && data.amountCents >= 1
+                && data.amountCents <= 100000))
             && data.buyerUid == buyerId
             && data.clientId is string
             && data.clientId.matches('^[A-Za-z0-9_-]{8,64}$')

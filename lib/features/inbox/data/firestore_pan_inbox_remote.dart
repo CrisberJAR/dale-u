@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dale_u/core/security/input_sanitizer.dart';
 import 'package:dale_u/core/time/peru_time.dart';
@@ -19,6 +21,8 @@ class FirestorePanInboxRemote implements PanInboxRemote {
     required String buyerUid,
     required String clientId,
     required String clientName,
+    String note = '',
+    int? amountCents,
   }) async {
     final vendor = InputSanitizer.uid(vendorUid);
     final buyer = InputSanitizer.uid(buyerUid);
@@ -27,6 +31,8 @@ class FirestorePanInboxRemote implements PanInboxRemote {
     if (vendor == null || buyer == null || client == null || name == null) {
       throw const BuyerException('No se pudo enviar el recado.');
     }
+    final what = InputSanitizer.panNote(note);
+    final cents = InputSanitizer.panCentimos(amountCents);
     try {
       await _doc(vendor, buyer).set({
         'buyerUid': buyer,
@@ -34,7 +40,14 @@ class FirestorePanInboxRemote implements PanInboxRemote {
         'clientName': name,
         'createdAt': DateTime.now().millisecondsSinceEpoch,
         'seen': false,
+        if (what.isNotEmpty) 'note': what,
+        'amountCents': ?cents,
       }).timeout(_timeout);
+    } on TimeoutException {
+      // Firestore lo guarda en el teléfono y lo sube al volver la red.
+      throw const BuyerException(
+        'Sin señal. Tu pedido saldrá solo cuando vuelva el internet.',
+      );
     } on FirebaseException catch (error) {
       throw BuyerException(_map(error));
     }
@@ -61,6 +74,24 @@ class FirestorePanInboxRemote implements PanInboxRemote {
   }
 
   @override
+  Stream<PanRequest?> watchOwn({
+    required String vendorUid,
+    required String buyerUid,
+  }) {
+    final vendor = InputSanitizer.uid(vendorUid);
+    final buyer = InputSanitizer.uid(buyerUid);
+    if (vendor == null || buyer == null) {
+      return Stream<PanRequest?>.value(null);
+    }
+    return _doc(vendor, buyer).snapshots().map((snapshot) {
+      final data = snapshot.data();
+      if (data == null) return null;
+      final parsed = _from(snapshot.id, data);
+      return parsed == null || parsed.seen ? null : parsed;
+    });
+  }
+
+  @override
   Future<void> markSeen({
     required String vendorUid,
     required String buyerUid,
@@ -70,6 +101,8 @@ class FirestorePanInboxRemote implements PanInboxRemote {
     if (vendor == null || buyer == null) return;
     try {
       await _doc(vendor, buyer).delete().timeout(_timeout);
+    } on TimeoutException {
+      debugPrint('Remove pan request queued: offline');
     } on FirebaseException catch (error) {
       debugPrint('Remove pan request failed: ${error.code}');
     }
@@ -96,6 +129,8 @@ class FirestorePanInboxRemote implements PanInboxRemote {
       clientName: name ?? 'Un cliente',
       createdAt: fromEpochMillis(created),
       seen: data['seen'] == true,
+      note: InputSanitizer.panNote(data['note'] as String?),
+      amountCents: InputSanitizer.panCentimos(_asMillis(data['amountCents'])),
     );
   }
 

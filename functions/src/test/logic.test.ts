@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
+import { noticeToPush } from "../notice";
 import { HERE_METERS, limaDay, messageFor, metersBetween, nextStage } from "../proximity";
 import { balanceFrom, escapeHtml, formatSoles, renderStatement, tokenFrom } from "../statement";
 
@@ -70,4 +71,13 @@ test("la página escapa el nombre del cliente", () => {
   });
   assert.ok(!html.includes("<script>"));
   assert.ok(html.includes("Debes S/ 12.50"));
+});
+
+test("aviso del panadero: notifica el nuevo, no el borrado ni el repetido", () => {
+  const aviso = { vendorName: "Don Pan", body: "Hoy no hay pan", createdAt: 10, seen: false };
+  assert.deepEqual(noticeToPush(undefined, aviso), { title: "Don Pan avisa", body: "Hoy no hay pan" });
+  assert.equal(noticeToPush(aviso, undefined), null);
+  assert.equal(noticeToPush(aviso, { ...aviso }), null);
+  assert.equal(noticeToPush(aviso, { ...aviso, body: "Mañana sí", createdAt: 20 })?.body, "Mañana sí");
+  assert.equal(noticeToPush(undefined, { ...aviso, vendorName: "" })?.title, "Tu panadero avisa");
 });

@@ -41,6 +41,7 @@ import 'package:dale_u/features/ledger/domain/usecases/void_movement.dart';
 import 'package:dale_u/features/client/presentation/viewmodels/client_view_model.dart';
 import 'package:dale_u/features/ledger/presentation/viewmodels/daily_close_view_model.dart';
 import 'package:dale_u/features/notice/data/firestore_notice_remote.dart';
+import 'package:dale_u/features/notice/data/notice_read_store.dart';
 import 'package:dale_u/features/notice/presentation/viewmodels/buyer_notice_view_model.dart';
 import 'package:dale_u/features/notice/presentation/viewmodels/vendor_notice_view_model.dart';
 import 'package:dale_u/features/orders/data/pan_order_local_datasource.dart';
@@ -182,6 +183,7 @@ class AppContainer {
     buyerNoticeViewModel = BuyerNoticeViewModel(
       observeAuthState: observeAuthState,
       remote: notices,
+      readStore: NoticeReadStore(preferences),
     );
     final buyerRemote = FirestoreBuyerRemoteDataSource();
     buyerViewModel = BuyerViewModel(

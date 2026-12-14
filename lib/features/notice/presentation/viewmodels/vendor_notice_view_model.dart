@@ -70,14 +70,16 @@ class VendorNoticeViewModel extends ChangeNotifier {
     _status = null;
     notifyListeners();
     try {
-      await cloud.sendToBuyers(
+      final n = await cloud.sendToBuyers(
         vendorUid: uid,
         vendorName: vendorName,
         body: text,
         buyerUids: buyers.toList(),
       );
-      final n = buyers.length;
-      _status = n == 1
+      final total = buyers.length;
+      _status = n < total
+          ? 'Aviso enviado a $n de $total clientes. Al resto no se pudo.'
+          : n == 1
           ? 'Aviso enviado a 1 cliente.'
           : 'Aviso enviado a $n clientes.';
       return true;

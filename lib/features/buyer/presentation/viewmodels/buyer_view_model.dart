@@ -10,6 +10,7 @@ import 'package:dale_u/features/buyer/domain/linked_account.dart';
 import 'package:dale_u/features/client/domain/entities/client.dart';
 import 'package:dale_u/features/client/domain/invite_code.dart';
 import 'package:dale_u/features/inbox/data/pan_inbox_remote.dart';
+import 'package:dale_u/features/inbox/domain/pan_request.dart';
 import 'package:dale_u/features/ledger/domain/entities/movement.dart';
 import 'package:flutter/foundation.dart';
 
@@ -47,6 +48,10 @@ class BuyerViewModel extends ChangeNotifier {
   /// Con el saldo en la ficha basta con traer los últimos movimientos.
   static const recentMovements = 60;
 
+  /// Espera mínima entre recargas al volver a la app: cada una gasta
+  /// lecturas de la cuota gratuita.
+  static const staleAfter = Duration(minutes: 2);
+
   BuyerViewModel({
     required ObserveAuthState observeAuthState,
     required this.store,
@@ -67,13 +72,17 @@ class BuyerViewModel extends ChangeNotifier {
   bool _saving = false;
   String? _sendingAccountId;
   String? _errorMessage;
-  String? _panStatus;
+  DateTime? _loadedAt;
+
+  /// Pedido pendiente por cuenta vinculada. Lo borra el vendedor al entregar.
+  final _orders = <String, PanRequest>{};
+  final _orderWatches = <String, StreamSubscription<PanRequest?>>{};
 
   List<BuyerLedger> get ledgers => _ledgers;
   bool get loading => _loading;
   bool get saving => _saving;
   String? get errorMessage => _errorMessage;
-  String? get panStatus => _panStatus;
+  PanRequest? orderOf(String accountId) => _orders[accountId];
   bool get isLinked => _ledgers.isNotEmpty;
 
   bool sendingPan(String accountId) => _sendingAccountId == accountId;
@@ -92,6 +101,8 @@ class BuyerViewModel extends ChangeNotifier {
     _errorMessage = null;
     if (_buyerUid == null) {
       _ledgers = const [];
+      _loadedAt = null;
+      _watchOrders();
       notifyListeners();
       return;
     }
@@ -107,11 +118,14 @@ class BuyerViewModel extends ChangeNotifier {
       final links = await _readLinks(uid);
       if (links.isEmpty) {
         _ledgers = const [];
+        _watchOrders();
         _errorMessage = null;
         return;
       }
       _errorMessage = null;
       _ledgers = await _loadAll(uid, links);
+      _loadedAt = DateTime.now();
+      _watchOrders();
     } on BuyerException catch (error) {
       _errorMessage = error.userMessage;
     } catch (error, stack) {
@@ -122,6 +136,15 @@ class BuyerViewModel extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  /// Al volver a la app: la deuda pudo cambiar mientras estaba cerrada.
+  /// Sin vínculos no hace nada, para no borrar el código a medio escribir.
+  Future<void> refreshIfStale() async {
+    final loaded = _loadedAt;
+    if (!isLinked || _loading || loaded == null) return;
+    if (DateTime.now().difference(loaded) < staleAfter) return;
+    await refresh();
   }
 
   Future<bool> linkWithCode(String rawCode) async {
@@ -167,6 +190,8 @@ class BuyerViewModel extends ChangeNotifier {
 
       final accounts = [..._ledgers.map((ledger) => ledger.account), account];
       _ledgers = await _loadAll(uid, accounts);
+      _loadedAt = DateTime.now();
+      _watchOrders();
       return true;
     } on BuyerException catch (error) {
       _errorMessage = error.userMessage;
@@ -242,7 +267,45 @@ class BuyerViewModel extends ChangeNotifier {
     return ledgers;
   }
 
-  Future<bool> requestPan(BuyerLedger ledger) async {
+  /// Escucha el pedido de cada vendedor vinculado y suelta los que ya no.
+  void _watchOrders() {
+    final uid = _buyerUid;
+    final accounts = {
+      if (uid != null)
+        for (final ledger in _ledgers) ledger.account.id: ledger.account,
+    };
+    for (final id in _orderWatches.keys.toList()) {
+      if (accounts.containsKey(id)) continue;
+      unawaited(_orderWatches.remove(id)?.cancel());
+      _orders.remove(id);
+    }
+    if (uid == null) return;
+    for (final MapEntry(key: id, value: account) in accounts.entries) {
+      if (_orderWatches.containsKey(id)) continue;
+      _orderWatches[id] = inbox
+          .watchOwn(vendorUid: account.vendorUid, buyerUid: uid)
+          .listen(
+            (order) {
+              if (order == null) {
+                _orders.remove(id);
+              } else {
+                _orders[id] = order;
+              }
+              notifyListeners();
+            },
+            onError: (Object error) {
+              debugPrint('Own order watch failed: ${error.runtimeType}');
+            },
+          );
+    }
+  }
+
+  /// Pide pan. Qué pan y cuánto son opcionales.
+  Future<bool> requestPan(
+    BuyerLedger ledger, {
+    String note = '',
+    int? amountCents,
+  }) async {
     final uid = _buyerUid;
     if (uid == null) {
       _errorMessage = 'Sesión inválida. Vuelve a entrar.';
@@ -252,7 +315,6 @@ class BuyerViewModel extends ChangeNotifier {
     if (_sendingAccountId != null) return false;
     _sendingAccountId = ledger.account.id;
     _errorMessage = null;
-    _panStatus = null;
     notifyListeners();
     try {
       await inbox.send(
@@ -260,9 +322,9 @@ class BuyerViewModel extends ChangeNotifier {
         buyerUid: uid,
         clientId: ledger.account.clientId,
         clientName: ledger.client.name,
+        note: note,
+        amountCents: amountCents,
       );
-      _panStatus =
-          'Se lo pediste a ${ledger.vendorLabel}. Lo verá al abrir la app.';
       return true;
     } on BuyerException catch (error) {
       _errorMessage = error.userMessage;
@@ -276,6 +338,14 @@ class BuyerViewModel extends ChangeNotifier {
       _sendingAccountId = null;
       notifyListeners();
     }
+  }
+
+  Future<void> cancelPan(BuyerLedger ledger) async {
+    final uid = _buyerUid;
+    if (uid == null) return;
+    _orders.remove(ledger.account.id);
+    notifyListeners();
+    await inbox.markSeen(vendorUid: ledger.account.vendorUid, buyerUid: uid);
   }
 
   /// El vendedor publica su nombre en `vendors/{uid}`; ahí manda esa versión.
@@ -307,6 +377,9 @@ class BuyerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(_authSubscription.cancel());
+    for (final watch in _orderWatches.values) {
+      unawaited(watch.cancel());
+    }
     super.dispose();
   }
 }

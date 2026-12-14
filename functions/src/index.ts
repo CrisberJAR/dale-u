@@ -4,7 +4,9 @@
  * - recalcularSaldo: mantiene `balanceCents` en cada ficha de cliente. El
  *   comprador lee su saldo con una sola lectura.
  * - avisarPanaderoCerca: con cada punto del panadero en ruta, avisa a los
- *   compradores vinculados con casa marcada: a 200 m y a 40 m. Nada más.
+ *   compradores vinculados con casa marcada: a 200 m y a 40 m.
+ * - avisarMensaje: manda a la bandeja del teléfono el aviso que escribe el
+ *   panadero ("hoy no hay pan").
  * - estadoCuenta: la página del enlace que el vendedor manda por WhatsApp.
  *
  * Región: debe coincidir con la ubicación de tu base Firestore. Cámbiala
@@ -31,6 +33,7 @@ import {
   NEAR_METERS,
   type Stage,
 } from "./proximity";
+import { noticeToPush } from "./notice";
 import {
   balanceFrom,
   renderNotFound,
@@ -154,20 +157,28 @@ async function tokensOf(uid: string): Promise<Array<{ ref: FirebaseFirestore.Doc
     .filter((item) => item.token.length >= 20);
 }
 
-async function notify(uid: string, vendorId: string, stage: Stage, vendorName: string): Promise<void> {
+interface Push {
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  /** Canal creado en MainActivity. */
+  channelId: string;
+  /** Mismo tag: el aviso nuevo reemplaza al anterior en la bandeja. */
+  tag: string;
+}
+
+async function notify(uid: string, push: Push): Promise<void> {
   const devices = await tokensOf(uid);
   if (devices.length === 0) return;
-  const { title, body } = messageFor(stage, vendorName);
   const response = await getMessaging().sendEachForMulticast({
     tokens: devices.map((item) => item.token),
-    notification: { title, body },
-    data: { type: "panadero_cerca", stage, vendorUid: vendorId },
+    notification: { title: push.title, body: push.body },
+    data: push.data,
     android: {
       priority: "high",
-      // Mismo tag: el aviso de 40 m reemplaza al de 200 m en la bandeja.
-      notification: { channelId: "panadero_cerca", tag: `panadero-${vendorId}` },
+      notification: { channelId: push.channelId, tag: push.tag },
     },
-    apns: { payload: { aps: { sound: "default", threadId: `panadero-${vendorId}` } } },
+    apns: { payload: { aps: { sound: "default", threadId: push.tag } } },
   });
   // Tokens viejos (app desinstalada): se borran para no reintentar.
   const stale: Promise<unknown>[] = [];
@@ -228,12 +239,40 @@ export const avisarPanaderoCerca = onDocumentWritten(
     await Promise.all(
       toSend.map(async ({ stop, stage }) => {
         try {
-          await notify(stop.buyerUid, vendorId, stage, vendorName);
+          await notify(stop.buyerUid, {
+            ...messageFor(stage, vendorName),
+            data: { type: "panadero_cerca", stage, vendorUid: vendorId },
+            channelId: "panadero_cerca",
+            tag: `panadero-${vendorId}`,
+          });
         } catch (error) {
           logger.error("Proximity push failed", { vendorId, clientId: stop.clientId, error: String(error) });
         }
       }),
     );
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Aviso escrito por el panadero
+// ---------------------------------------------------------------------------
+
+export const avisarMensaje = onDocumentWritten(
+  "buyers/{buyerId}/alerts/{vendorId}",
+  async (event) => {
+    const { buyerId, vendorId } = event.params;
+    const push = noticeToPush(event.data?.before?.data(), event.data?.after?.data());
+    if (!push) return;
+    try {
+      await notify(buyerId, {
+        ...push,
+        data: { type: "aviso", vendorUid: vendorId },
+        channelId: "avisos",
+        tag: `aviso-${vendorId}`,
+      });
+    } catch (error) {
+      logger.error("Notice push failed", { vendorId, buyerId, error: String(error) });
+    }
   },
 );
 

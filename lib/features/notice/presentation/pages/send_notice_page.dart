@@ -6,6 +6,14 @@ import 'package:dale_u/features/notice/presentation/viewmodels/vendor_notice_vie
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Lo que se avisa casi siempre. Un toque lo escribe y se puede corregir.
+const _quickNotices = [
+  'Hoy no hay pan',
+  'Hoy paso más tarde',
+  'Ya hay pan calientito',
+  'Mañana no salgo',
+];
+
 class SendNoticePage extends StatefulWidget {
   const SendNoticePage({super.key});
 
@@ -20,6 +28,10 @@ class _SendNoticePageState extends State<SendNoticePage> {
   void initState() {
     super.initState();
     _controller = TextEditingController();
+    // Quien se vinculó hace un momento también debe recibir el aviso.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ClientViewModel>().syncNow();
+    });
   }
 
   @override
@@ -79,57 +91,97 @@ class _SendNoticePageState extends State<SendNoticePage> {
                   style: VendorLook.body,
                 ),
                 const SizedBox(height: 16),
-                Text('Mensaje', style: VendorLook.subtitle),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _controller,
-                  maxLines: 4,
-                  maxLength: InputSanitizer.maxNoticeLength,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: TextStyle(
-                    fontSize: 20,
-                    color: VendorLook.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Ej. Hoy no hay pan',
-                    hintStyle: const TextStyle(
-                      color: Color(0xFF4A4A4A),
-                      fontSize: 18,
-                    ),
-                    filled: true,
-                    fillColor: VendorLook.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(VendorLook.radius),
-                      borderSide: VendorLook.cardBorder,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(VendorLook.radius),
-                      borderSide: VendorLook.thickBorder,
-                    ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final text in _quickNotices)
+                            ActionChip(
+                              label: Text(text),
+                              labelStyle: VendorLook.body.copyWith(
+                                fontSize: 15,
+                                color: VendorLook.ink,
+                              ),
+                              backgroundColor: VendorLook.surface,
+                              side: VendorLook.cardBorder,
+                              onPressed: () =>
+                                  _controller.value = TextEditingValue(
+                                    text: text,
+                                    selection: TextSelection.collapsed(
+                                      offset: text.length,
+                                    ),
+                                  ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('Mensaje', style: VendorLook.subtitle),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _controller,
+                        maxLines: 4,
+                        maxLength: InputSanitizer.maxNoticeLength,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: TextStyle(
+                          fontSize: 20,
+                          color: VendorLook.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Ej. Hoy no hay pan',
+                          hintStyle: const TextStyle(
+                            color: Color(0xFF4A4A4A),
+                            fontSize: 18,
+                          ),
+                          filled: true,
+                          fillColor: VendorLook.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              VendorLook.radius,
+                            ),
+                            borderSide: VendorLook.cardBorder,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              VendorLook.radius,
+                            ),
+                            borderSide: VendorLook.thickBorder,
+                          ),
+                        ),
+                      ),
+                      if (notice.errorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          notice.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: VendorLook.dangerText,
+                        ),
+                      ],
+                      if (notice.status != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          notice.status!,
+                          textAlign: TextAlign.center,
+                          style: VendorLook.subtitle,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        'Lo ven al abrir Don Dale, en la campana de Avisos. '
+                        'Cada aviso nuevo reemplaza al anterior.',
+                        style: VendorLook.body.copyWith(fontSize: 14),
+                      ),
+                    ],
                   ),
                 ),
-                if (notice.errorMessage != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    notice.errorMessage!,
-                    textAlign: TextAlign.center,
-                    style: VendorLook.dangerText,
-                  ),
-                ],
-                if (notice.status != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    notice.status!,
-                    textAlign: TextAlign.center,
-                    style: VendorLook.subtitle,
-                  ),
-                ],
-                const Spacer(),
+                const SizedBox(height: 8),
                 VendorPrimaryButton(
                   label: 'Enviar aviso',
                   icon: Icons.campaign,

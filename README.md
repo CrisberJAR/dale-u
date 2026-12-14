@@ -7,7 +7,8 @@ sin señal, y sus clientes ven su deuda y por dónde va el panadero.
   (SQLite), ruta con GPS (también con la pantalla apagada), radar de
   deudores, cobro por WhatsApp con enlace al estado de cuenta, PDF.
 - **Comprador:** su saldo y movimientos, mapa del panadero (cualquiera con
-  sesión lo ve), "Déjame pan", aviso **"Tu panadero está cerca"** (a 200 m y
+  sesión lo ve), "Déjame pan" (con qué pan y cuánto, opcional), avisos del
+  panadero en la campana, aviso **"Tu panadero está cerca"** (a 200 m y
   a 40 m de su casa, como mucho dos avisos por día) y su estado de cuenta en PDF.
 
 ## Estructura
@@ -59,6 +60,7 @@ Con Spark **no** hay Cloud Functions. Lo que cambia:
 | Saldo del comprador | Igual: la app suma los movimientos |
 | Eliminar cuenta | Igual: lo hace la app (reglas de Firestore) |
 | "Tu panadero está cerca" (notificación) | **No llega.** El mapa del panadero sí funciona |
+| Aviso del panadero ("hoy no hay pan") | Se ve **al abrir la app**, en la campana. Sin notificación en la bandeja |
 | Enlace web del estado de cuenta | No (ya estaba en pausa: se manda el PDF) |
 
 ### Si algún día pasas a Blaze
@@ -108,7 +110,7 @@ actualizar la app en Play Store. Activa también *Play App Signing*.
 
 - Política: `https://don-dale-5b361.web.app/privacidad.html`. Eliminación de
   cuenta: `https://don-dale-5b361.web.app/eliminar-cuenta.html`.
-- "Eliminar mi cuenta" (menú ⚙ del vendedor, o abajo en la pantalla del
+- "Eliminar mi cuenta" (menú ⚙ del vendedor, o Mi perfil del
   cliente) pide otra vez la cuenta de Google y borra desde el teléfono todo lo
   de esa cuenta en la nube y el usuario de Firebase
   (`lib/features/auth/data/services/account_deletion_service.dart`). Al

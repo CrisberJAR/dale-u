@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Pide confirmación y elimina la cuenta (exigido por Google Play).
-Future<void> confirmAndDeleteAccount(
+/// Devuelve `true` si la cuenta se eliminó.
+Future<bool> confirmAndDeleteAccount(
   BuildContext context, {
   required bool isVendor,
 }) async {
@@ -31,7 +32,7 @@ Future<void> confirmAndDeleteAccount(
       ],
     ),
   );
-  if (go != true || !context.mounted) return;
+  if (go != true || !context.mounted) return false;
 
   final auth = context.read<AuthViewModel>();
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -57,5 +58,7 @@ Future<void> confirmAndDeleteAccount(
   if (navigator.canPop()) navigator.pop();
   if (error != null) {
     messenger?.showSnackBar(SnackBar(content: Text(error)));
+    return false;
   }
+  return true;
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dale_u/core/error/notice_exception.dart';
 import 'package:dale_u/core/security/input_sanitizer.dart';
@@ -12,10 +14,12 @@ class FirestoreNoticeRemote implements NoticeRemote {
 
   final FirebaseFirestore firestore;
   static const _timeout = Duration(seconds: 20);
-  static const _chunkSize = 400;
+  static const _parallel = 10;
+  static const _offline =
+      'Sin señal. El aviso saldrá solo cuando vuelva el internet.';
 
   @override
-  Future<void> sendToBuyers({
+  Future<int> sendToBuyers({
     required String vendorUid,
     required String vendorName,
     required String body,
@@ -37,25 +41,53 @@ class FirestoreNoticeRemote implements NoticeRemote {
         'Nadie tiene la app vinculada todavía.',
       );
     }
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final payload = <String, Object>{
+      'vendorUid': vendor,
+      'vendorName': name,
+      'body': text,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      'seen': false,
+    };
+    // Uno por uno, no en lote: las reglas revisan cada vínculo y Firestore
+    // corta un lote a las 20 consultas. Además, si un cliente ya no está
+    // vinculado, los demás igual reciben su aviso.
     final ids = buyers.toList();
-    try {
-      for (var i = 0; i < ids.length; i += _chunkSize) {
-        final end = i + _chunkSize > ids.length ? ids.length : i + _chunkSize;
-        final batch = firestore.batch();
-        for (final buyer in ids.sublist(i, end)) {
-          batch.set(_doc(buyer, vendor), {
-            'vendorUid': vendor,
-            'vendorName': name,
-            'body': text,
-            'createdAt': now,
-            'seen': false,
-          });
+    var delivered = 0;
+    String? problem;
+    for (var i = 0; i < ids.length; i += _parallel) {
+      final end = i + _parallel > ids.length ? ids.length : i + _parallel;
+      final results = await Future.wait([
+        for (final buyer in ids.sublist(i, end))
+          _sendOne(buyer, vendor, payload),
+      ]);
+      for (final error in results) {
+        if (error == null) {
+          delivered++;
+        } else {
+          problem = error;
         }
-        await batch.commit().timeout(_timeout);
       }
+    }
+    if (delivered == 0) {
+      throw NoticeException(problem ?? 'No se pudo enviar el aviso.');
+    }
+    return delivered;
+  }
+
+  /// Null si llegó; si no, el motivo para mostrar.
+  Future<String?> _sendOne(
+    String buyer,
+    String vendor,
+    Map<String, Object> payload,
+  ) async {
+    try {
+      await _doc(buyer, vendor).set(payload).timeout(_timeout);
+      return null;
+    } on TimeoutException {
+      return _offline;
     } on FirebaseException catch (error) {
-      throw NoticeException(_map(error));
+      debugPrint('Send notice failed: ${error.code}');
+      return _map(error);
     }
   }
 
@@ -80,7 +112,7 @@ class FirestoreNoticeRemote implements NoticeRemote {
   }
 
   @override
-  Future<void> markSeen({
+  Future<void> remove({
     required String buyerUid,
     required String vendorUid,
   }) async {
@@ -89,6 +121,8 @@ class FirestoreNoticeRemote implements NoticeRemote {
     if (buyer == null || vendor == null) return;
     try {
       await _doc(buyer, vendor).delete().timeout(_timeout);
+    } on TimeoutException {
+      debugPrint('Remove notice queued: offline');
     } on FirebaseException catch (error) {
       debugPrint('Remove notice failed: ${error.code}');
     }
@@ -129,7 +163,7 @@ class FirestoreNoticeRemote implements NoticeRemote {
         return 'No se pudo avisar. ¿El cliente sigue vinculado?';
       case 'unavailable':
       case 'deadline-exceeded':
-        return 'Sin señal. Inténtalo en un momento.';
+        return _offline;
       default:
         return 'No se pudo enviar el aviso (${error.code}).';
     }

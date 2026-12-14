@@ -225,6 +225,65 @@ describe("avisos y pedidos con ficha viva", () => {
   });
 });
 
+describe("aviso a muchos y pedido con detalle", () => {
+  const alert = () => ({
+    vendorUid: VENDOR, vendorName: "Don Pan", body: "Hoy no hay pan", createdAt: Date.now(), seen: false,
+  });
+
+  async function seedMany(count) {
+    await seed();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (let i = 0; i < count; i++) {
+        const client = `client-many-${i}`;
+        await setDoc(doc(db, `vendors/${VENDOR}/clients/${client}`), { active: true, linkedUid: `buyer_${i}` });
+        await setDoc(doc(db, `buyers/buyer_${i}/vendors/${VENDOR}`), { clientId: client });
+      }
+    });
+  }
+
+  test("uno por uno llega a todos; en un solo lote Firestore lo corta", async () => {
+    await seedMany(15);
+    const db = as(VENDOR);
+    const batch = writeBatch(db);
+    for (let i = 0; i < 15; i++) batch.set(doc(db, `buyers/buyer_${i}/alerts/${VENDOR}`), alert());
+    await assertFails(batch.commit());
+    await assertSucceeds(
+      Promise.all(Array.from({ length: 15 }, (_, i) =>
+        setDoc(doc(db, `buyers/buyer_${i}/alerts/${VENDOR}`), alert()))),
+    );
+  });
+
+  const pan = (extra = {}) => ({
+    buyerUid: BUYER, clientId: CLIENT, clientName: "María", createdAt: Date.now(), seen: false, ...extra,
+  });
+  const inbox = (uid) => doc(as(uid), `vendors/${VENDOR}/inbox/${BUYER}`);
+
+  test("el pedido pasa vacío o con qué pan y monto", async () => {
+    await seed({ linkedUid: BUYER, withMarker: true });
+    await assertSucceeds(setDoc(inbox(BUYER), pan()));
+    await assertSucceeds(setDoc(inbox(BUYER), pan({ note: "5 francés", amountCents: 300 })));
+  });
+
+  test("texto largo, monto raro o campo extra no pasan", async () => {
+    await seed({ linkedUid: BUYER, withMarker: true });
+    await assertFails(setDoc(inbox(BUYER), pan({ note: "x".repeat(81) })));
+    await assertFails(setDoc(inbox(BUYER), pan({ amountCents: 0 })));
+    await assertFails(setDoc(inbox(BUYER), pan({ amountCents: 100001 })));
+    await assertFails(setDoc(inbox(BUYER), pan({ amountCents: "300" })));
+    await assertFails(setDoc(inbox(BUYER), pan({ otro: 1 })));
+  });
+
+  test("el comprador mira y cancela su pedido; otro no", async () => {
+    await seed({ linkedUid: BUYER, withMarker: true });
+    await assertSucceeds(getDoc(inbox(BUYER)));
+    await assertSucceeds(setDoc(inbox(BUYER), pan()));
+    await assertFails(getDoc(inbox(STRANGER)));
+    await assertFails(deleteDoc(inbox(STRANGER)));
+    await assertSucceeds(deleteDoc(inbox(BUYER)));
+  });
+});
+
 describe("enlace del estado de cuenta y teléfonos", () => {
   const token = "Ab3".repeat(13) + "x";
 

@@ -29,9 +29,10 @@ class _FakeAuth implements AuthRepository {
 class _FakeNotice implements NoticeRemote {
   final sent = <({String vendorUid, String body, List<String> buyers})>[];
   bool fail = false;
+  int? delivered;
 
   @override
-  Future<void> sendToBuyers({
+  Future<int> sendToBuyers({
     required String vendorUid,
     required String vendorName,
     required String body,
@@ -41,6 +42,7 @@ class _FakeNotice implements NoticeRemote {
       throw const NoticeException('Sin señal. Inténtalo en un momento.');
     }
     sent.add((vendorUid: vendorUid, body: body, buyers: buyerUids));
+    return delivered ?? buyerUids.length;
   }
 
   @override
@@ -48,7 +50,7 @@ class _FakeNotice implements NoticeRemote {
       Stream.value(const []);
 
   @override
-  Future<void> markSeen({
+  Future<void> remove({
     required String buyerUid,
     required String vendorUid,
   }) async {}
@@ -97,6 +99,25 @@ void main() {
     expect(ok, isFalse);
     expect(viewModel.errorMessage, 'Nadie tiene la app vinculada todavía.');
     expect(remote.sent, isEmpty);
+    viewModel.dispose();
+  });
+
+  test('si a alguien no se pudo, dice a cuántos llegó', () async {
+    final remote = _FakeNotice()..delivered = 1;
+    final viewModel = VendorNoticeViewModel(
+      observeAuthState: ObserveAuthState(_FakeAuth()),
+      remote: remote,
+    );
+    await _pump();
+
+    final ok = await viewModel.send(
+      body: 'Hoy no hay pan',
+      vendorName: 'Ana',
+      buyerUids: const ['buyer1', 'buyer2'],
+    );
+
+    expect(ok, isTrue);
+    expect(viewModel.status, startsWith('Aviso enviado a 1 de 2 clientes.'));
     viewModel.dispose();
   });
 }

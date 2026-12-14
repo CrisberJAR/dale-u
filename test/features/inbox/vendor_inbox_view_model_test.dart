@@ -37,10 +37,18 @@ class _FakeInbox implements PanInboxRemote {
     required String buyerUid,
     required String clientId,
     required String clientName,
+    String note = '',
+    int? amountCents,
   }) async {}
 
   @override
   Stream<List<PanRequest>> watch(String vendorUid) => controller.stream;
+
+  @override
+  Stream<PanRequest?> watchOwn({
+    required String vendorUid,
+    required String buyerUid,
+  }) => Stream<PanRequest?>.value(null);
 
   @override
   Future<void> markSeen({
@@ -144,5 +152,20 @@ void main() {
 
     await inbox.controller.close();
     viewModel.dispose();
+  });
+
+  test('dice qué pan y cuánto cuando el cliente lo escribió', () {
+    final request = PanRequest(
+      buyerUid: 'buyer1',
+      clientId: 'client-aa',
+      clientName: 'Ander',
+      createdAt: DateTime(2026, 8, 30, 10),
+      note: '5 francés',
+      amountCents: 300,
+    );
+    expect(request.detail, '5 francés · S/ 3.00');
+    expect(request.spokenLine, 'Ander te pidió pan: 5 francés, 3 soles.');
+    expect(_req().detail, isEmpty);
+    expect(_req().spokenLine, 'Ander te pidió pan.');
   });
 }

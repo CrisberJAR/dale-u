@@ -1,13 +1,17 @@
-import 'package:dale_u/core/config/legal_links.dart';
 import 'package:dale_u/features/buyer/data/install_invite.dart';
-import 'package:dale_u/features/auth/presentation/widgets/delete_account_dialog.dart';
 import 'package:dale_u/core/format/money.dart';
-import 'package:dale_u/core/theme/look_switch.dart';
+import 'package:dale_u/core/theme/look_view_model.dart';
 import 'package:dale_u/core/theme/vendor_look.dart';
 import 'package:dale_u/features/auth/presentation/viewmodels/auth_view_model.dart';
+import 'package:dale_u/features/buyer/presentation/pages/buyer_profile_page.dart';
 import 'package:dale_u/features/buyer/presentation/viewmodels/buyer_view_model.dart';
+import 'package:dale_u/features/buyer/presentation/widgets/link_code_field.dart';
+import 'package:dale_u/features/buyer/presentation/widgets/request_pan_sheet.dart';
+import 'package:dale_u/features/inbox/domain/pan_request.dart';
 import 'package:dale_u/features/ledger/domain/entities/movement.dart';
 import 'package:dale_u/features/ledger/presentation/widgets/movements_show_more.dart';
+import 'package:dale_u/features/notice/presentation/pages/buyer_notices_page.dart';
+import 'package:dale_u/features/notice/presentation/viewmodels/buyer_notice_view_model.dart';
 import 'package:dale_u/features/notice/presentation/widgets/buyer_notice_banner.dart';
 import 'package:dale_u/app/dale_u_app.dart';
 import 'package:dale_u/features/presence/presentation/pages/buyer_map_page.dart';
@@ -24,6 +28,7 @@ class BuyerHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final buyer = context.watch<BuyerViewModel>();
     final session = context.watch<AuthViewModel>().session;
+    context.watch<LookViewModel>(); // El diseño se cambia en Mi perfil.
 
     return Theme(
       data: VendorLook.theme(Theme.of(context)),
@@ -36,17 +41,9 @@ class BuyerHomePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _ProximityPush(),
+                const _RefreshOnResume(),
                 const SizedBox(height: 12),
-                Text(
-                  'Mi cuenta',
-                  textAlign: TextAlign.center,
-                  style: BuyerLook.title,
-                ),
-                Text(
-                  session?.displayName ?? 'Cliente',
-                  textAlign: TextAlign.center,
-                  style: BuyerLook.subtitle,
-                ),
+                _Header(name: session?.displayName ?? 'Cliente'),
                 const SizedBox(height: 16),
                 if (buyer.loading && !buyer.isLinked)
                   Expanded(
@@ -58,30 +55,6 @@ class BuyerHomePage extends StatelessWidget {
                   Expanded(child: _FirstLink())
                 else
                   Expanded(child: _Ledgers(buyer: buyer)),
-                const LookSwitchAction(),
-                VendorSecondaryButton(
-                  label: 'Cerrar sesión',
-                  size: VendorControlSize.compact,
-                  onPressed: context.read<AuthViewModel>().signOut,
-                ),
-                TextButton(
-                  onPressed: () => LegalLinks.openPrivacy(context),
-                  child: Text(
-                    'Política de privacidad',
-                    style: VendorLook.body.copyWith(
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      confirmAndDeleteAccount(context, isVendor: false),
-                  child: Text(
-                    'Eliminar mi cuenta',
-                    style: VendorLook.dangerText,
-                  ),
-                ),
-                const SizedBox(height: 4),
               ],
             ),
           ),
@@ -89,6 +62,97 @@ class BuyerHomePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Título y, a la derecha, la puerta a lo que se usa de vez en cuando.
+class _Header extends StatelessWidget {
+  const _Header({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.watch<BuyerNoticeViewModel>().unread.length;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mi cuenta', style: BuyerLook.title),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BuyerLook.subtitle,
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Avisos',
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            label: Text('$unread'),
+            backgroundColor: VendorLook.danger,
+            textColor: VendorLook.onAccent,
+            child: Icon(
+              Icons.notifications_outlined,
+              size: 24,
+              color: VendorLook.ink,
+            ),
+          ),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BuyerNoticesPage()),
+            );
+          },
+        ),
+        IconButton(
+          tooltip: 'Mi perfil',
+          icon: Icon(
+            Icons.account_circle_outlined,
+            size: 24,
+            color: VendorLook.ink,
+          ),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BuyerProfilePage()),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Al volver a la app trae la deuda al día.
+class _RefreshOnResume extends StatefulWidget {
+  const _RefreshOnResume();
+
+  @override
+  State<_RefreshOnResume> createState() => _RefreshOnResumeState();
+}
+
+class _RefreshOnResumeState extends State<_RefreshOnResume> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(
+      onResume: () => context.read<BuyerViewModel>().refreshIfStale(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Registra este teléfono para "Tu panadero está cerca" una vez por sesión.
@@ -171,7 +235,7 @@ class _FirstLinkState extends State<_FirstLink> {
           style: BuyerLook.body,
         ),
         const SizedBox(height: 16),
-        _CodeField(controller: _controller),
+        LinkCodeField(controller: _controller),
         if (buyer.errorMessage != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -212,38 +276,6 @@ class _FirstLinkState extends State<_FirstLink> {
   }
 }
 
-class _CodeField extends StatelessWidget {
-  const _CodeField({required this.controller});
-
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      textCapitalization: TextCapitalization.characters,
-      textAlign: TextAlign.center,
-      style: BuyerLook.title,
-      maxLength: 8,
-      decoration: InputDecoration(
-        counterText: '',
-        hintText: 'ABC23X',
-        hintStyle: BuyerLook.body,
-        filled: true,
-        fillColor: VendorLook.surface,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(VendorLook.radius),
-          borderSide: VendorLook.cardBorder,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(VendorLook.radius),
-          borderSide: VendorLook.thickBorder,
-        ),
-      ),
-    );
-  }
-}
-
 class _Ledgers extends StatelessWidget {
   const _Ledgers({required this.buyer});
 
@@ -254,47 +286,35 @@ class _Ledgers extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          _totalLine(buyer.totalbalanceCents),
-          textAlign: TextAlign.center,
-          style: BuyerLook.title,
-        ),
+        Text(_totalLine(buyer.totalbalanceCents), style: BuyerLook.title),
         Text(
           buyer.ledgers.length == 1
               ? 'Con 1 vendedor'
               : 'Con ${buyer.ledgers.length} vendedores',
-          textAlign: TextAlign.center,
           style: BuyerLook.body,
         ),
         if (buyer.errorMessage != null) ...[
           const SizedBox(height: 8),
-          Text(
-            buyer.errorMessage!,
-            textAlign: TextAlign.center,
-            style: BuyerLook.dangerText,
-          ),
-        ],
-        if (buyer.panStatus != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            buyer.panStatus!,
-            textAlign: TextAlign.center,
-            style: BuyerLook.body,
-          ),
+          Text(buyer.errorMessage!, style: BuyerLook.dangerText),
         ],
         const SizedBox(height: 12),
         const BuyerNoticeBanner(),
         Expanded(
-          child: ListView.separated(
-            itemCount: buyer.ledgers.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final ledger = buyer.ledgers[index];
-              return _VendorCard(
-                key: ValueKey(ledger.account.id),
-                ledger: ledger,
-              );
-            },
+          child: RefreshIndicator(
+            color: VendorLook.ink,
+            onRefresh: buyer.refresh,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: buyer.ledgers.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final ledger = buyer.ledgers[index];
+                return _VendorCard(
+                  key: ValueKey(ledger.account.id),
+                  ledger: ledger,
+                );
+              },
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -314,90 +334,8 @@ class _Ledgers extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 8),
-        VendorPrimaryButton(
-          label: 'Agregar otro vendedor',
-          icon: Icons.add,
-          size: VendorControlSize.compact,
-          onPressed: () => _openAddSheet(context),
-        ),
+        const SizedBox(height: 12),
       ],
-    );
-  }
-
-  Future<void> _openAddSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: VendorLook.background,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        child: ChangeNotifierProvider<BuyerViewModel>.value(
-          value: buyer,
-          child: const _AddVendorSheet(),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddVendorSheet extends StatefulWidget {
-  const _AddVendorSheet();
-
-  @override
-  State<_AddVendorSheet> createState() => _AddVendorSheetState();
-}
-
-class _AddVendorSheetState extends State<_AddVendorSheet> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final buyer = context.watch<BuyerViewModel>();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Otro vendedor', style: BuyerLook.title),
-            const SizedBox(height: 6),
-            Text(
-              'Escribe el código de 6 letras que te dio ese vendedor. Tus otras deudas no se tocan.',
-              style: BuyerLook.body,
-            ),
-            const SizedBox(height: 16),
-            _CodeField(controller: _controller),
-            if (buyer.errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(buyer.errorMessage!, style: BuyerLook.dangerText),
-            ],
-            const SizedBox(height: 12),
-            VendorPrimaryButton(
-              label: 'Vincular',
-              busy: buyer.saving,
-              size: VendorControlSize.compact,
-              onPressed: buyer.saving
-                  ? null
-                  : () async {
-                      final ok = await buyer.linkWithCode(_controller.text);
-                      if (ok && context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -428,6 +366,7 @@ class _VendorCardState extends State<_VendorCard> {
     final ledger = widget.ledger;
     final buyer = context.watch<BuyerViewModel>();
     final sending = buyer.sendingPan(ledger.account.id);
+    final order = buyer.orderOf(ledger.account.id);
     final movements = ledger.movements;
     final visible = _visible > movements.length ? movements.length : _visible;
 
@@ -487,27 +426,32 @@ class _VendorCardState extends State<_VendorCard> {
               ],
             ),
           ),
+          if (order != null)
+            _PendingOrder(
+              order: order,
+              onCancel: () => context.read<BuyerViewModel>().cancelPan(ledger),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
               children: [
                 Expanded(
-                  flex: 2,
+                  flex: 5,
                   child: VendorPrimaryButton(
-                    label: sending ? 'Enviando…' : 'Déjame pan',
-                    icon: Icons.bakery_dining,
+                    label: order == null ? 'Déjame pan' : 'Cambiar',
+                    icon: order == null ? Icons.bakery_dining : Icons.edit,
                     busy: sending,
                     size: VendorControlSize.compact,
                     onPressed: sending
                         ? null
-                        : () =>
-                              context.read<BuyerViewModel>().requestPan(ledger),
+                        : () => showRequestPanSheet(context, ledger),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
+                  flex: 4,
                   child: VendorSecondaryButton(
-                    label: 'PDF',
+                    label: 'Ver recibo',
                     size: VendorControlSize.compact,
                     onPressed: () => shareStatementPdf(
                       context,
@@ -523,6 +467,43 @@ class _VendorCardState extends State<_VendorCard> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lo que ya pidió. Desaparece cuando el vendedor lo marca entregado.
+class _PendingOrder extends StatelessWidget {
+  const _PendingOrder({required this.order, required this.onCancel});
+
+  final PanRequest order;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.detail.isEmpty
+                      ? 'Pediste pan'
+                      : 'Pediste: ${order.detail}',
+                  style: BuyerLook.subtitle.copyWith(color: VendorLook.ink),
+                ),
+                Text(spokenStamp(order.createdAt), style: BuyerLook.body),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onCancel,
+            child: Text('Cancelar', style: BuyerLook.subtitle),
           ),
         ],
       ),

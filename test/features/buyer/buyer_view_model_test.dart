@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dale_u/core/error/auth_failure.dart';
 import 'package:dale_u/core/error/result.dart';
 import 'package:dale_u/features/auth/domain/entities/user_session.dart';
@@ -33,13 +35,14 @@ class _Auth implements AuthRepository {
 }
 
 class _FakeInbox implements PanInboxRemote {
-  final sent = <({
-    String vendorUid,
-    String buyerUid,
-    String clientId,
-    String clientName,
-  })>[];
+  final sent = <PanRequest>[];
+  final own = <String, StreamController<PanRequest?>>{};
   bool fail = false;
+
+  StreamController<PanRequest?> _own(String vendorUid) => own.putIfAbsent(
+    vendorUid,
+    () => StreamController<PanRequest?>.broadcast(),
+  );
 
   @override
   Future<void> send({
@@ -47,17 +50,29 @@ class _FakeInbox implements PanInboxRemote {
     required String buyerUid,
     required String clientId,
     required String clientName,
+    String note = '',
+    int? amountCents,
   }) async {
     if (fail) {
       throw const BuyerException('Sin señal. Inténtalo en un momento.');
     }
-    sent.add((
-      vendorUid: vendorUid,
+    final request = PanRequest(
       buyerUid: buyerUid,
       clientId: clientId,
       clientName: clientName,
-    ));
+      createdAt: DateTime(2026, 12, 14, 7, 30),
+      note: note,
+      amountCents: amountCents,
+    );
+    sent.add(request);
+    _own(vendorUid).add(request);
   }
+
+  @override
+  Stream<PanRequest?> watchOwn({
+    required String vendorUid,
+    required String buyerUid,
+  }) => _own(vendorUid).stream;
 
   @override
   Stream<List<PanRequest>> watch(String vendorUid) =>
@@ -67,7 +82,7 @@ class _FakeInbox implements PanInboxRemote {
   Future<void> markSeen({
     required String vendorUid,
     required String buyerUid,
-  }) async {}
+  }) async => _own(vendorUid).add(null);
 }
 
 class _FakeBuyerRemote implements BuyerRemoteDataSource {
@@ -390,11 +405,18 @@ void main() {
 
     expect(ok, isTrue);
     expect(inbox.sent, hasLength(1));
-    expect(inbox.sent.single.vendorUid, 'vendor1');
+    expect(inbox.own.keys, contains('vendor1'));
     expect(inbox.sent.single.buyerUid, 'buyer1');
     expect(inbox.sent.single.clientId, 'client-aa');
     expect(inbox.sent.single.clientName, 'Ander');
-    expect(viewModel.panStatus, contains('Ana'));
+    await Future<void>.delayed(Duration.zero);
+    final accountId = viewModel.ledgers.single.account.id;
+    expect(viewModel.orderOf(accountId), isNotNull);
+
+    // El vendedor lo marca entregado: desaparece solo.
+    inbox.own['vendor1']!.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(viewModel.orderOf(accountId), isNull);
     expect(viewModel.sendingPan(viewModel.ledgers.single.account.id), isFalse);
 
     viewModel.dispose();
@@ -410,7 +432,7 @@ void main() {
 
     expect(ok, isFalse);
     expect(inbox.sent, isEmpty);
-    expect(viewModel.panStatus, isNull);
+    expect(viewModel.orderOf(viewModel.ledgers.single.account.id), isNull);
     expect(viewModel.errorMessage, contains('señal'));
 
     viewModel.dispose();

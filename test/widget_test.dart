@@ -339,11 +339,19 @@ class _SilentInbox implements PanInboxRemote {
     required String buyerUid,
     required String clientId,
     required String clientName,
+    String note = '',
+    int? amountCents,
   }) async {}
 
   @override
   Stream<List<PanRequest>> watch(String vendorUid) =>
       Stream<List<PanRequest>>.value(const []);
+
+  @override
+  Stream<PanRequest?> watchOwn({
+    required String vendorUid,
+    required String buyerUid,
+  }) => Stream<PanRequest?>.value(null);
 
   @override
   Future<void> markSeen({

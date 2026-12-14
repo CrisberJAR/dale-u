@@ -8,10 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 /// Deja el token de este teléfono en `users/{uid}/devices/{instalación}`
-/// para que la Cloud Function avise "Tu panadero está cerca".
+/// para que las Cloud Functions avisen "Tu panadero está cerca" y lo que
+/// escriba el panadero ("hoy no hay pan").
 ///
-/// Solo para compradores. Como mucho llegan dos avisos por visita del
-/// panadero (a 200 m y a 40 m de la casa) y nada más: ni fiados ni pedidos.
+/// Solo para compradores. De cercanía llegan como mucho dos por visita (a
+/// 200 m y a 40 m de la casa). Ni fiados ni pedidos.
 class PushRegistrar {
   PushRegistrar({
     required this.preferences,
